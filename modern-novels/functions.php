@@ -20,7 +20,7 @@ add_action( 'after_setup_theme', 'modern_novels_setup' );
 
 function modern_novels_assets() {
 	wp_enqueue_style( 'modern-novels-style', get_stylesheet_uri(), array(), '1.9.0' );
-	wp_enqueue_script( 'modern-novels-navigation', get_template_directory_uri() . '/assets/js/navigation.js', array(), '1.9.0', true );
+	wp_enqueue_script( 'modern-novels-navigation', get_template_directory_uri() . '/assets/js/navigation.js', array(), '1.10.0', true );
 }
 add_action( 'wp_enqueue_scripts', 'modern_novels_assets' );
 
@@ -1293,6 +1293,13 @@ function modern_novels_create_footer_pages() {
 	}
 }
 add_action( 'after_switch_theme', 'modern_novels_create_footer_pages' );
+function modern_novels_maybe_create_footer_pages() {
+	if ( ! get_option( 'mn_footer_pages_created' ) ) {
+		modern_novels_create_footer_pages();
+		update_option( 'mn_footer_pages_created', 1 );
+	}
+}
+add_action( 'after_setup_theme', 'modern_novels_maybe_create_footer_pages', 20 );
 
 function modern_novels_footer_policy_links() {
 	$slugs = array( 'about-us', 'contact-us', 'disclaimer', 'privacy-policy', 'terms-and-conditions' );
