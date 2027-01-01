@@ -622,3 +622,166 @@ function modern_novels_reading_list_shortcode() {
 }
 add_shortcode( 'mn_reading_list', 'modern_novels_reading_list_shortcode' );
 
+/* Phase 11: front-end author publishing dashboard. */
+function modern_novels_author_can_publish() {
+	return is_user_logged_in() && ( current_user_can( 'edit_posts' ) || current_user_can( 'manage_options' ) );
+}
+
+function modern_novels_author_owned_post( $post_id, $type ) {
+	$post = get_post( absint( $post_id ) );
+	return $post && $type === $post->post_type && ( (int) $post->post_author === get_current_user_id() || current_user_can( 'edit_others_posts' ) );
+}
+
+function modern_novels_author_redirect( $message ) {
+	$url = wp_get_referer() ? wp_get_referer() : home_url( '/' );
+	$url = remove_query_arg( array( 'mn_notice', 'edit_novel', 'edit_chapter' ), $url );
+	wp_safe_redirect( add_query_arg( 'mn_notice', sanitize_key( $message ), $url ) );
+	exit;
+}
+
+function modern_novels_handle_author_novel() {
+	if ( ! modern_novels_author_can_publish() ) { wp_die( esc_html__( 'You do not have permission to submit novels.', 'modern-novels' ) ); }
+	$edit_id = isset( $_POST['mn_edit_id'] ) ? absint( $_POST['mn_edit_id'] ) : 0;
+	check_admin_referer( 'mn_author_novel_' . $edit_id );
+	if ( $edit_id && ! modern_novels_author_owned_post( $edit_id, 'mn_novel' ) ) { wp_die( esc_html__( 'You cannot edit this novel.', 'modern-novels' ) ); }
+	$title = isset( $_POST['mn_title'] ) ? sanitize_text_field( wp_unslash( $_POST['mn_title'] ) ) : '';
+	$content = isset( $_POST['mn_content'] ) ? wp_kses_post( wp_unslash( $_POST['mn_content'] ) ) : '';
+	$excerpt = isset( $_POST['mn_excerpt'] ) ? sanitize_textarea_field( wp_unslash( $_POST['mn_excerpt'] ) ) : '';
+	$pen_name = isset( $_POST['mn_pen_name'] ) ? sanitize_text_field( wp_unslash( $_POST['mn_pen_name'] ) ) : '';
+	$status = isset( $_POST['mn_status'] ) && 'completed' === $_POST['mn_status'] ? 'completed' : 'ongoing';
+	if ( '' === $title || '' === trim( wp_strip_all_tags( $content ) ) ) { modern_novels_author_redirect( 'missing_fields' ); }
+	$post_data = array( 'post_type' => 'mn_novel', 'post_title' => $title, 'post_content' => $content, 'post_excerpt' => $excerpt, 'post_status' => 'pending', 'post_author' => get_current_user_id() );
+	if ( $edit_id ) { $post_data['ID'] = $edit_id; }
+	$novel_id = wp_insert_post( $post_data, true );
+	if ( is_wp_error( $novel_id ) ) { modern_novels_author_redirect( 'save_error' ); }
+	update_post_meta( $novel_id, '_mn_novel_author', $pen_name );
+	update_post_meta( $novel_id, '_mn_novel_status', $status );
+	if ( ! empty( $_FILES['mn_cover']['name'] ) ) {
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		require_once ABSPATH . 'wp-admin/includes/media.php';
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+		$attachment = media_handle_upload( 'mn_cover', $novel_id );
+		if ( ! is_wp_error( $attachment ) ) { set_post_thumbnail( $novel_id, $attachment ); }
+	}
+	modern_novels_author_redirect( 'novel_submitted' );
+}
+add_action( 'admin_post_mn_author_save_novel', 'modern_novels_handle_author_novel' );
+
+function modern_novels_handle_author_chapter() {
+	if ( ! modern_novels_author_can_publish() ) { wp_die( esc_html__( 'You do not have permission to submit chapters.', 'modern-novels' ) ); }
+	$edit_id = isset( $_POST['mn_edit_id'] ) ? absint( $_POST['mn_edit_id'] ) : 0;
+	check_admin_referer( 'mn_author_chapter_' . $edit_id );
+	if ( $edit_id && ! modern_novels_author_owned_post( $edit_id, 'mn_chapter' ) ) { wp_die( esc_html__( 'You cannot edit this chapter.', 'modern-novels' ) ); }
+	$novel_id = isset( $_POST['mn_parent_novel'] ) ? absint( $_POST['mn_parent_novel'] ) : 0;
+	if ( ! modern_novels_author_owned_post( $novel_id, 'mn_novel' ) ) { modern_novels_author_redirect( 'invalid_novel' ); }
+	$title = isset( $_POST['mn_chapter_title'] ) ? sanitize_text_field( wp_unslash( $_POST['mn_chapter_title'] ) ) : '';
+	$content = isset( $_POST['mn_chapter_content'] ) ? wp_kses_post( wp_unslash( $_POST['mn_chapter_content'] ) ) : '';
+	$number = isset( $_POST['mn_chapter_number'] ) ? absint( $_POST['mn_chapter_number'] ) : 0;
+	if ( '' === $title || '' === trim( wp_strip_all_tags( $content ) ) || ! $number ) { modern_novels_author_redirect( 'missing_fields' ); }
+	$data = array( 'post_type' => 'mn_chapter', 'post_title' => $title, 'post_content' => $content, 'post_status' => 'pending', 'post_author' => get_current_user_id() );
+	if ( $edit_id ) { $data['ID'] = $edit_id; }
+	$chapter_id = wp_insert_post( $data, true );
+	if ( is_wp_error( $chapter_id ) ) { modern_novels_author_redirect( 'save_error' ); }
+	update_post_meta( $chapter_id, '_mn_chapter_novel', $novel_id );
+	update_post_meta( $chapter_id, '_mn_chapter_number', $number );
+	modern_novels_author_redirect( 'chapter_submitted' );
+}
+add_action( 'admin_post_mn_author_save_chapter', 'modern_novels_handle_author_chapter' );
+
+function modern_novels_handle_author_profile() {
+	if ( ! modern_novels_author_can_publish() ) { wp_die( esc_html__( 'Please sign in as an author.', 'modern-novels' ) ); }
+	check_admin_referer( 'mn_author_profile_' . get_current_user_id() );
+	$user_id = get_current_user_id();
+	if ( isset( $_POST['mn_display_name'] ) ) {
+		wp_update_user( array( 'ID' => $user_id, 'display_name' => sanitize_text_field( wp_unslash( $_POST['mn_display_name'] ) ) ) );
+	}
+	if ( isset( $_POST['mn_bio'] ) ) {
+		update_user_meta( $user_id, 'description', sanitize_textarea_field( wp_unslash( $_POST['mn_bio'] ) ) );
+	}
+	modern_novels_author_redirect( 'profile_saved' );
+}
+add_action( 'admin_post_mn_author_save_profile', 'modern_novels_handle_author_profile' );
+
+function modern_novels_author_dashboard_shortcode() {
+	if ( ! modern_novels_author_can_publish() ) {
+		return '<div class="mn-author-gate"><p>' . esc_html__( 'Sign in with an author account to access the publishing dashboard.', 'modern-novels' ) . '</p><a href="' . esc_url( wp_login_url( get_permalink() ) ) . '">' . esc_html__( 'Author sign in', 'modern-novels' ) . '</a></div>';
+	}
+	$user_id = get_current_user_id();
+	$edit_novel_id = isset( $_GET['edit_novel'] ) ? absint( $_GET['edit_novel'] ) : 0;
+	$edit_chapter_id = isset( $_GET['edit_chapter'] ) ? absint( $_GET['edit_chapter'] ) : 0;
+	$novel = $edit_novel_id && modern_novels_author_owned_post( $edit_novel_id, 'mn_novel' ) ? get_post( $edit_novel_id ) : null;
+	$chapter = $edit_chapter_id && modern_novels_author_owned_post( $edit_chapter_id, 'mn_chapter' ) ? get_post( $edit_chapter_id ) : null;
+	$novels = get_posts( array( 'post_type' => 'mn_novel', 'post_status' => array( 'publish', 'pending', 'draft' ), 'author' => $user_id, 'posts_per_page' => -1, 'orderby' => 'modified', 'order' => 'DESC' ) );
+	$chapters = get_posts( array( 'post_type' => 'mn_chapter', 'post_status' => array( 'publish', 'pending', 'draft' ), 'author' => $user_id, 'posts_per_page' => 30, 'orderby' => 'modified', 'order' => 'DESC' ) );
+	ob_start();
+	?>
+	<div class="mn-author-dashboard">
+		<header class="mn-author-dashboard-head"><div><?php echo get_avatar( $user_id, 64 ); ?></div><div><h2><?php echo esc_html( get_the_author_meta( 'display_name', $user_id ) ); ?></h2><p><?php esc_html_e( 'Author publishing dashboard', 'modern-novels' ); ?></p></div></header>
+		<?php if ( isset( $_GET['mn_notice'] ) ) : ?><p class="mn-author-notice"><?php
+			$notices = array( 'novel_submitted' => __( 'Novel submitted. It is awaiting administrator approval.', 'modern-novels' ), 'chapter_submitted' => __( 'Chapter submitted. It is awaiting administrator approval.', 'modern-novels' ), 'profile_saved' => __( 'Your author profile has been updated.', 'modern-novels' ), 'missing_fields' => __( 'Please complete all required fields.', 'modern-novels' ), 'save_error' => __( 'The submission could not be saved. Please try again.', 'modern-novels' ), 'invalid_novel' => __( 'Choose one of your own novels before submitting a chapter.', 'modern-novels' ) );
+			$key = sanitize_key( wp_unslash( $_GET['mn_notice'] ) );
+			echo esc_html( isset( $notices[ $key ] ) ? $notices[ $key ] : '' );
+		?></p><?php endif; ?>
+
+		<section class="mn-author-panel"><h2><?php esc_html_e( 'Author profile', 'modern-novels' ); ?></h2>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="mn_author_save_profile"><?php wp_nonce_field( 'mn_author_profile_' . $user_id ); ?>
+				<label><?php esc_html_e( 'Display name', 'modern-novels' ); ?><input type="text" name="mn_display_name" value="<?php echo esc_attr( get_the_author_meta( 'display_name', $user_id ) ); ?>" required></label>
+				<label><?php esc_html_e( 'Author biography', 'modern-novels' ); ?><textarea name="mn_bio" rows="4"><?php echo esc_textarea( get_the_author_meta( 'description', $user_id ) ); ?></textarea></label>
+				<button type="submit"><?php esc_html_e( 'Save profile', 'modern-novels' ); ?></button>
+			</form>
+		</section>
+
+		<section class="mn-author-panel"><h2><?php echo esc_html( $novel ? __( 'Edit novel', 'modern-novels' ) : __( 'Submit a novel', 'modern-novels' ) ); ?></h2>
+			<form method="post" enctype="multipart/form-data" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="mn_author_save_novel"><input type="hidden" name="mn_edit_id" value="<?php echo esc_attr( $novel ? $novel->ID : 0 ); ?>"><?php wp_nonce_field( 'mn_author_novel_' . ( $novel ? $novel->ID : 0 ) ); ?>
+				<label><?php esc_html_e( 'Novel title', 'modern-novels' ); ?><input type="text" name="mn_title" value="<?php echo esc_attr( $novel ? $novel->post_title : '' ); ?>" required></label>
+				<label><?php esc_html_e( 'Pen name', 'modern-novels' ); ?><input type="text" name="mn_pen_name" value="<?php echo esc_attr( $novel ? get_post_meta( $novel->ID, '_mn_novel_author', true ) : get_the_author_meta( 'display_name', $user_id ) ); ?>"></label>
+				<label><?php esc_html_e( 'Synopsis', 'modern-novels' ); ?><textarea name="mn_excerpt" rows="3"><?php echo esc_textarea( $novel ? $novel->post_excerpt : '' ); ?></textarea></label>
+				<label><?php esc_html_e( 'Novel description', 'modern-novels' ); ?><textarea name="mn_content" rows="8" required><?php echo esc_textarea( $novel ? $novel->post_content : '' ); ?></textarea></label>
+				<label><?php esc_html_e( 'Publication status', 'modern-novels' ); ?><select name="mn_status"><option value="ongoing" <?php selected( $novel ? get_post_meta( $novel->ID, '_mn_novel_status', true ) : 'ongoing', 'ongoing' ); ?>><?php esc_html_e( 'Ongoing', 'modern-novels' ); ?></option><option value="completed" <?php selected( $novel ? get_post_meta( $novel->ID, '_mn_novel_status', true ) : '', 'completed' ); ?>><?php esc_html_e( 'Completed', 'modern-novels' ); ?></option></select></label>
+				<label><?php esc_html_e( 'Cover image', 'modern-novels' ); ?><input type="file" name="mn_cover" accept="image/jpeg,image/png,image/webp"></label>
+				<button type="submit"><?php echo esc_html( $novel ? __( 'Resubmit for approval', 'modern-novels' ) : __( 'Submit novel for approval', 'modern-novels' ) ); ?></button>
+			</form>
+		</section>
+
+		<section class="mn-author-panel"><h2><?php echo esc_html( $chapter ? __( 'Edit chapter', 'modern-novels' ) : __( 'Submit a chapter', 'modern-novels' ) ); ?></h2>
+			<?php if ( $novels ) : ?><form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="mn_author_save_chapter"><input type="hidden" name="mn_edit_id" value="<?php echo esc_attr( $chapter ? $chapter->ID : 0 ); ?>"><?php wp_nonce_field( 'mn_author_chapter_' . ( $chapter ? $chapter->ID : 0 ) ); ?>
+				<label><?php esc_html_e( 'Parent novel', 'modern-novels' ); ?><select name="mn_parent_novel" required><option value=""><?php esc_html_e( 'Select your novel', 'modern-novels' ); ?></option><?php foreach ( $novels as $item ) : ?><option value="<?php echo esc_attr( $item->ID ); ?>" <?php selected( $chapter ? get_post_meta( $chapter->ID, '_mn_chapter_novel', true ) : 0, $item->ID ); ?>><?php echo esc_html( $item->post_title ); ?></option><?php endforeach; ?></select></label>
+				<label><?php esc_html_e( 'Chapter number', 'modern-novels' ); ?><input type="number" min="1" name="mn_chapter_number" value="<?php echo esc_attr( $chapter ? get_post_meta( $chapter->ID, '_mn_chapter_number', true ) : '' ); ?>" required></label>
+				<label><?php esc_html_e( 'Chapter title', 'modern-novels' ); ?><input type="text" name="mn_chapter_title" value="<?php echo esc_attr( $chapter ? $chapter->post_title : '' ); ?>" required></label>
+				<label><?php esc_html_e( 'Chapter content', 'modern-novels' ); ?><textarea name="mn_chapter_content" rows="12" required><?php echo esc_textarea( $chapter ? $chapter->post_content : '' ); ?></textarea></label>
+				<button type="submit"><?php echo esc_html( $chapter ? __( 'Resubmit chapter for approval', 'modern-novels' ) : __( 'Submit chapter for approval', 'modern-novels' ) ); ?></button>
+			</form><?php else : ?><p><?php esc_html_e( 'Submit your first novel before adding chapters.', 'modern-novels' ); ?></p><?php endif; ?>
+		</section>
+
+		<section class="mn-author-panel"><h2><?php esc_html_e( 'My novels', 'modern-novels' ); ?></h2>
+			<?php if ( $novels ) : ?><ul class="mn-author-submission-list"><?php foreach ( $novels as $item ) : ?><li><span><strong><?php echo esc_html( $item->post_title ); ?></strong><small><?php echo esc_html( ucfirst( $item->post_status ) ); ?></small></span><a href="<?php echo esc_url( add_query_arg( 'edit_novel', $item->ID ) ); ?>"><?php esc_html_e( 'Edit', 'modern-novels' ); ?></a></li><?php endforeach; ?></ul><?php else : ?><p><?php esc_html_e( 'You have not submitted any novels yet.', 'modern-novels' ); ?></p><?php endif; ?>
+		</section>
+		<section class="mn-author-panel"><h2><?php esc_html_e( 'My chapters', 'modern-novels' ); ?></h2>
+			<?php if ( $chapters ) : ?><ul class="mn-author-submission-list"><?php foreach ( $chapters as $item ) : ?><li><span><strong><?php echo esc_html( $item->post_title ); ?></strong><small><?php echo esc_html( ucfirst( $item->post_status ) ); ?></small></span><a href="<?php echo esc_url( add_query_arg( 'edit_chapter', $item->ID ) ); ?>"><?php esc_html_e( 'Edit', 'modern-novels' ); ?></a></li><?php endforeach; ?></ul><?php else : ?><p><?php esc_html_e( 'You have not submitted any chapters yet.', 'modern-novels' ); ?></p><?php endif; ?>
+		</section>
+	</div>
+	<?php
+	return ob_get_clean();
+}
+add_shortcode( 'mn_author_dashboard', 'modern_novels_author_dashboard_shortcode' );
+
+function modern_novels_author_profile_shortcode( $atts ) {
+	$atts = shortcode_atts( array( 'id' => 0 ), $atts, 'mn_author_profile' );
+	$user_id = absint( $atts['id'] );
+	if ( ! $user_id && is_author() ) { $user_id = get_queried_object_id(); }
+	if ( ! $user_id ) { return ''; }
+	$user = get_userdata( $user_id );
+	if ( ! $user ) { return ''; }
+	$bio = get_the_author_meta( 'description', $user_id );
+	$novels = get_posts( array( 'post_type' => 'mn_novel', 'post_status' => 'publish', 'author' => $user_id, 'posts_per_page' => 12 ) );
+	ob_start();
+	?>
+	<section class="mn-public-author-profile"><div class="mn-public-author-head"><?php echo get_avatar( $user_id, 96 ); ?><div><h2><?php echo esc_html( $user->display_name ); ?></h2><?php if ( $bio ) : ?><p><?php echo esc_html( $bio ); ?></p><?php endif; ?></div></div>
+	<h3><?php esc_html_e( 'Published novels', 'modern-novels' ); ?></h3><div class="mn-novel-grid"><?php foreach ( $novels as $item ) : ?><article class="mn-novel-card"><a class="mn-novel-cover" href="<?php echo esc_url( get_permalink( $item ) ); ?>"><?php echo get_the_post_thumbnail( $item, 'medium', array( 'loading' => 'lazy' ) ); ?></a><div class="mn-novel-card-body"><h4><a href="<?php echo esc_url( get_permalink( $item ) ); ?>"><?php echo esc_html( get_the_title( $item ) ); ?></a></h4></div></article><?php endforeach; ?></div></section>
+	<?php
+	return ob_get_clean();
+}
+add_shortcode( 'mn_author_profile', 'modern_novels_author_profile_shortcode' );
