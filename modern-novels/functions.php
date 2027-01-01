@@ -19,8 +19,8 @@ function modern_novels_setup() {
 add_action( 'after_setup_theme', 'modern_novels_setup' );
 
 function modern_novels_assets() {
-	wp_enqueue_style( 'modern-novels-style', get_stylesheet_uri(), array(), '1.8.0' );
-	wp_enqueue_script( 'modern-novels-navigation', get_template_directory_uri() . '/assets/js/navigation.js', array(), '1.8.0', true );
+	wp_enqueue_style( 'modern-novels-style', get_stylesheet_uri(), array(), '1.9.0' );
+	wp_enqueue_script( 'modern-novels-navigation', get_template_directory_uri() . '/assets/js/navigation.js', array(), '1.9.0', true );
 }
 add_action( 'wp_enqueue_scripts', 'modern_novels_assets' );
 
@@ -975,6 +975,131 @@ function modern_novels_protect_premium_chapter_rest( $response, $post, $request 
 }
 add_filter( 'rest_prepare_mn_chapter', 'modern_novels_protect_premium_chapter_rest', 10, 3 );
 
+
+/* Phase 15: Paystack checkout, verification and webhook handling. */
+function modern_novels_paystack_secret_key() {
+	return defined( 'MN_PAYSTACK_SECRET_KEY' ) ? MN_PAYSTACK_SECRET_KEY : '';
+}
+function modern_novels_paystack_plans() {
+	return array(
+		30 => array( 'label' => __( '30 days', 'modern-novels' ), 'price' => defined( 'MN_PAYSTACK_PRICE_30' ) ? absint( MN_PAYSTACK_PRICE_30 ) : 150000 ),
+		90 => array( 'label' => __( '90 days', 'modern-novels' ), 'price' => defined( 'MN_PAYSTACK_PRICE_90' ) ? absint( MN_PAYSTACK_PRICE_90 ) : 400000 ),
+		180 => array( 'label' => __( '180 days', 'modern-novels' ), 'price' => defined( 'MN_PAYSTACK_PRICE_180' ) ? absint( MN_PAYSTACK_PRICE_180 ) : 750000 ),
+		365 => array( 'label' => __( '365 days', 'modern-novels' ), 'price' => defined( 'MN_PAYSTACK_PRICE_365' ) ? absint( MN_PAYSTACK_PRICE_365 ) : 1400000 ),
+	);
+}
+function modern_novels_register_payment_record_type() {
+	register_post_type( 'mn_payment', array( 'labels' => array( 'name' => __( 'Membership Payments', 'modern-novels' ) ), 'public' => false, 'show_ui' => false, 'show_in_rest' => false, 'supports' => array( 'title' ) ) );
+}
+add_action( 'init', 'modern_novels_register_payment_record_type', 30 );
+
+function modern_novels_membership_plans_shortcode() {
+	if ( ! is_user_logged_in() ) {
+		return '<div class="mn-membership-panel"><p>' . esc_html__( 'Please sign in or create a reader account before purchasing a membership.', 'modern-novels' ) . '</p><a href="' . esc_url( wp_login_url( get_permalink() ) ) . '">' . esc_html__( 'Sign in', 'modern-novels' ) . '</a></div>';
+	}
+	if ( ! modern_novels_paystack_secret_key() ) {
+		return '<div class="mn-membership-panel"><strong>' . esc_html__( 'Online payment is not configured yet.', 'modern-novels' ) . '</strong><p>' . esc_html__( 'The site administrator must add the Paystack secret key to wp-config.php before checkout can begin.', 'modern-novels' ) . '</p></div>';
+	}
+	ob_start(); ?>
+	<div class="mn-membership-plans">
+	<?php foreach ( modern_novels_paystack_plans() as $days => $plan ) : ?>
+		<div class="mn-membership-plan"><span><?php echo esc_html( $plan['label'] ); ?></span><strong><?php echo esc_html( '₦' . number_format_i18n( $plan['price'] / 100, 2 ) ); ?></strong>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="mn_paystack_start" /><input type="hidden" name="mn_membership_days" value="<?php echo esc_attr( $days ); ?>" />
+				<?php wp_nonce_field( 'mn_paystack_start' ); ?><button type="submit"><?php esc_html_e( 'Pay with Paystack', 'modern-novels' ); ?></button>
+			</form>
+		</div>
+	<?php endforeach; ?>
+	</div>
+	<?php return ob_get_clean();
+}
+add_shortcode( 'mn_membership_plans', 'modern_novels_membership_plans_shortcode' );
+
+function modern_novels_paystack_start_action() {
+	if ( ! is_user_logged_in() ) { auth_redirect(); }
+	check_admin_referer( 'mn_paystack_start' );
+	$secret = modern_novels_paystack_secret_key();
+	if ( ! $secret ) { wp_die( esc_html__( 'Paystack is not configured.', 'modern-novels' ), 503 ); }
+	$days = isset( $_POST['mn_membership_days'] ) ? absint( $_POST['mn_membership_days'] ) : 0;
+	$plans = modern_novels_paystack_plans();
+	if ( ! isset( $plans[ $days ] ) || $plans[ $days ]['price'] < 100 ) { wp_die( esc_html__( 'Invalid membership plan.', 'modern-novels' ), 400 ); }
+	$user = wp_get_current_user();
+	$reference = 'MN-' . strtoupper( wp_generate_password( 24, false, false ) );
+	$payment_id = wp_insert_post( array( 'post_type' => 'mn_payment', 'post_status' => 'private', 'post_title' => 'Membership payment ' . $reference ), true );
+	if ( is_wp_error( $payment_id ) ) { wp_die( esc_html__( 'Unable to create payment record.', 'modern-novels' ), 500 ); }
+	update_post_meta( $payment_id, '_mn_payment_reference', $reference );
+	update_post_meta( $payment_id, '_mn_payment_user', $user->ID );
+	update_post_meta( $payment_id, '_mn_payment_days', $days );
+	update_post_meta( $payment_id, '_mn_payment_amount', $plans[ $days ]['price'] );
+	update_post_meta( $payment_id, '_mn_payment_currency', 'NGN' );
+	update_post_meta( $payment_id, '_mn_payment_status', 'pending' );
+	$callback = add_query_arg( 'action', 'mn_paystack_callback', admin_url( 'admin-post.php' ) );
+	$response = wp_remote_post( 'https://api.paystack.co/transaction/initialize', array(
+		'timeout' => 25,
+		'headers' => array( 'Authorization' => 'Bearer ' . $secret, 'Content-Type' => 'application/json' ),
+		'body' => wp_json_encode( array( 'email' => $user->user_email, 'amount' => $plans[ $days ]['price'], 'currency' => 'NGN', 'reference' => $reference, 'callback_url' => $callback, 'metadata' => array( 'payment_record' => $payment_id, 'membership_days' => $days, 'user_id' => $user->ID ) ) ),
+	) );
+	if ( is_wp_error( $response ) ) { update_post_meta( $payment_id, '_mn_payment_status', 'initialization_failed' ); wp_die( esc_html__( 'Could not contact Paystack. Try again later.', 'modern-novels' ), 502 ); }
+	$body = json_decode( wp_remote_retrieve_body( $response ), true );
+	$url = isset( $body['data']['authorization_url'] ) ? esc_url_raw( $body['data']['authorization_url'] ) : '';
+	if ( 200 !== wp_remote_retrieve_response_code( $response ) || empty( $body['status'] ) || ! $url || 0 !== strpos( $url, 'https://checkout.paystack.com/' ) ) {
+		update_post_meta( $payment_id, '_mn_payment_status', 'initialization_failed' );
+		wp_die( esc_html__( 'Paystack could not initialize this payment.', 'modern-novels' ), 502 );
+	}
+	wp_redirect( $url ); exit;
+}
+add_action( 'admin_post_mn_paystack_start', 'modern_novels_paystack_start_action' );
+
+function modern_novels_find_payment_by_reference( $reference ) {
+	$ids = get_posts( array( 'post_type' => 'mn_payment', 'post_status' => 'private', 'posts_per_page' => 1, 'fields' => 'ids', 'meta_query' => array( array( 'key' => '_mn_payment_reference', 'value' => sanitize_text_field( $reference ) ) ) ) );
+	return $ids ? absint( $ids[0] ) : 0;
+}
+function modern_novels_paystack_verify_reference( $reference ) {
+	$secret = modern_novels_paystack_secret_key();
+	$reference = sanitize_text_field( $reference );
+	if ( ! $secret || ! $reference ) { return false; }
+	$payment_id = modern_novels_find_payment_by_reference( $reference );
+	if ( ! $payment_id || 'success' === get_post_meta( $payment_id, '_mn_payment_status', true ) ) { return false; }
+	$response = wp_remote_get( 'https://api.paystack.co/transaction/verify/' . rawurlencode( $reference ), array( 'timeout' => 25, 'headers' => array( 'Authorization' => 'Bearer ' . $secret, 'Accept' => 'application/json' ) ) );
+	if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) { return false; }
+	$body = json_decode( wp_remote_retrieve_body( $response ), true );
+	$data = isset( $body['data'] ) ? $body['data'] : array();
+	$amount = absint( get_post_meta( $payment_id, '_mn_payment_amount', true ) );
+	$user_id = absint( get_post_meta( $payment_id, '_mn_payment_user', true ) );
+	$days = absint( get_post_meta( $payment_id, '_mn_payment_days', true ) );
+	if ( empty( $body['status'] ) || 'success' !== ( $data['status'] ?? '' ) || $reference !== ( $data['reference'] ?? '' ) || 'NGN' !== ( $data['currency'] ?? '' ) || $amount !== absint( $data['amount'] ?? 0 ) || ! $user_id || ! get_user_by( 'id', $user_id ) || ! in_array( $days, array( 30, 90, 180, 365 ), true ) ) {
+		update_post_meta( $payment_id, '_mn_payment_status', 'verification_failed' ); return false;
+	}
+	$expiry = max( time(), absint( get_user_meta( $user_id, '_mn_membership_expires', true ) ) ) + ( $days * DAY_IN_SECONDS );
+	update_user_meta( $user_id, '_mn_membership_expires', $expiry );
+	update_post_meta( $payment_id, '_mn_payment_status', 'success' );
+	update_post_meta( $payment_id, '_mn_payment_transaction_id', absint( $data['id'] ?? 0 ) );
+	update_post_meta( $payment_id, '_mn_payment_paid_at', sanitize_text_field( $data['paid_at'] ?? current_time( 'mysql', true ) ) );
+	update_post_meta( $payment_id, '_mn_payment_membership_expiry', $expiry );
+	return true;
+}
+function modern_novels_paystack_callback_action() {
+	$reference = isset( $_GET['reference'] ) ? sanitize_text_field( wp_unslash( $_GET['reference'] ) ) : ( isset( $_GET['trxref'] ) ? sanitize_text_field( wp_unslash( $_GET['trxref'] ) ) : '' );
+	$success = modern_novels_paystack_verify_reference( $reference );
+	wp_safe_redirect( add_query_arg( 'mn_payment_result', $success ? 'success' : 'failed', home_url( '/membership/' ) ) ); exit;
+}
+add_action( 'admin_post_mn_paystack_callback', 'modern_novels_paystack_callback_action' );
+add_action( 'admin_post_nopriv_mn_paystack_callback', 'modern_novels_paystack_callback_action' );
+
+function modern_novels_paystack_webhook_action() {
+	$secret = modern_novels_paystack_secret_key();
+	$signature = isset( $_SERVER['HTTP_X_PAYSTACK_SIGNATURE'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_PAYSTACK_SIGNATURE'] ) ) : '';
+	$payload = file_get_contents( 'php://input' );
+	if ( ! $secret || ! $signature || ! hash_equals( hash_hmac( 'sha512', $payload, $secret ), $signature ) ) { status_header( 401 ); exit; }
+	$event = json_decode( $payload, true );
+	if ( isset( $event['event'], $event['data']['reference'] ) && 'charge.success' === $event['event'] ) {
+		modern_novels_paystack_verify_reference( $event['data']['reference'] );
+	}
+	status_header( 200 ); exit;
+}
+add_action( 'admin_post_nopriv_mn_paystack_webhook', 'modern_novels_paystack_webhook_action' );
+add_action( 'admin_post_mn_paystack_webhook', 'modern_novels_paystack_webhook_action' );
+
 function modern_novels_membership_status_shortcode() {
 	if ( ! is_user_logged_in() ) {
 		return '<div class="mn-membership-panel"><strong>' . esc_html__( 'Free reader account', 'modern-novels' ) . '</strong><p>' . esc_html__( 'Sign in to manage your reading account.', 'modern-novels' ) . '</p></div>';
@@ -985,7 +1110,8 @@ function modern_novels_membership_status_shortcode() {
 		$label = $expires ? date_i18n( get_option( 'date_format' ), $expires ) : __( 'Administrator access', 'modern-novels' );
 		return '<div class="mn-membership-panel is-premium"><strong>' . esc_html__( 'Premium membership active', 'modern-novels' ) . '</strong><p>' . esc_html( sprintf( __( 'Your access is valid until %s.', 'modern-novels' ), $label ) ) . '</p></div>';
 	}
-	return '<div class="mn-membership-panel"><strong>' . esc_html__( 'Free reader account', 'modern-novels' ) . '</strong><p>' . esc_html__( 'Premium chapters require an active membership. Membership checkout will be connected in a later payment-gateway phase.', 'modern-novels' ) . '</p></div>';
+	$message = isset( $_GET['mn_payment_result'] ) && 'success' === sanitize_key( wp_unslash( $_GET['mn_payment_result'] ) ) ? '<p class="mn-payment-success">' . esc_html__( 'Payment confirmed. Your premium membership is now active.', 'modern-novels' ) . '</p>' : ( isset( $_GET['mn_payment_result'] ) ? '<p class="mn-payment-error">' . esc_html__( 'We could not confirm this payment. Contact support if you were charged.', 'modern-novels' ) . '</p>' : '' );
+	return '<div class="mn-membership-panel"><strong>' . esc_html__( 'Free reader account', 'modern-novels' ) . '</strong>' . $message . '<p>' . esc_html__( 'Choose a plan below to unlock premium chapters.', 'modern-novels' ) . '</p></div>' . do_shortcode( '[mn_membership_plans]' );
 }
 add_shortcode( 'mn_membership_status', 'modern_novels_membership_status_shortcode' );
 
