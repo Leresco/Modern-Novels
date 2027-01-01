@@ -19,7 +19,7 @@ function modern_novels_setup() {
 add_action( 'after_setup_theme', 'modern_novels_setup' );
 
 function modern_novels_assets() {
-	wp_enqueue_style( 'modern-novels-style', get_stylesheet_uri(), array(), '1.12.0' );
+	wp_enqueue_style( 'modern-novels-style', get_stylesheet_uri(), array(), '1.13.0' );
 	wp_enqueue_script( 'modern-novels-navigation', get_template_directory_uri() . '/assets/js/navigation.js', array(), '1.10.0', true );
 }
 add_action( 'wp_enqueue_scripts', 'modern_novels_assets' );
@@ -92,6 +92,50 @@ function modern_novels_customize_register( $wp_customize ) {
 	$wp_customize->add_control( 'mn_footer_text', array( 'label' => __( 'Copyright text (blank uses site name)', 'modern-novels' ), 'section' => 'mn_footer_options', 'type' => 'text' ) );
 }
 add_action( 'customize_register', 'modern_novels_customize_register' );
+
+/* Multi-purpose editorial design presets. */
+function modern_novels_preset_customizer( $wp_customize ) {
+	$wp_customize->add_setting( 'mn_home_preset', array( 'default' => 'classic-magazine', 'sanitize_callback' => 'modern_novels_sanitize_home_preset' ) );
+	$wp_customize->add_control( 'mn_home_preset', array(
+		'label' => __( 'Website design style', 'modern-novels' ),
+		'description' => __( 'Choose a visual direction for your homepage, article cards, typography and colours. Your posts and publishing features remain unchanged.', 'modern-novels' ),
+		'section' => 'mn_home_options',
+		'type' => 'select',
+		'choices' => array(
+			'classic-magazine' => __( 'Classic Novels & Magazine', 'modern-novels' ),
+			'personal-blog' => __( 'Personal Blog', 'modern-novels' ),
+			'news-journal' => __( 'Modern News Journal', 'modern-novels' ),
+			'fashion-magazine' => __( 'Fashion Magazine', 'modern-novels' ),
+			'travel-magazine' => __( 'Travel Blog & Magazine', 'modern-novels' ),
+			'vibrant-news' => __( 'Vibrant News Site', 'modern-novels' ),
+		),
+	) );
+}
+add_action( 'customize_register', 'modern_novels_preset_customizer', 25 );
+function modern_novels_sanitize_home_preset( $value ) {
+	$presets = array( 'classic-magazine', 'personal-blog', 'news-journal', 'fashion-magazine', 'travel-magazine', 'vibrant-news' );
+	return in_array( $value, $presets, true ) ? $value : 'classic-magazine';
+}
+function modern_novels_preset_body_class( $classes ) {
+	$classes[] = 'mn-preset-' . modern_novels_sanitize_home_preset( get_theme_mod( 'mn_home_preset', 'classic-magazine' ) );
+	return $classes;
+}
+add_filter( 'body_class', 'modern_novels_preset_body_class' );
+function modern_novels_preset_variables() {
+	$preset = modern_novels_sanitize_home_preset( get_theme_mod( 'mn_home_preset', 'classic-magazine' ) );
+	$palettes = array(
+		'personal-blog' => array( '#8b5e4b', '#fbf8f4', '#28231f', '#eee5dc' ),
+		'news-journal' => array( '#b51f32', '#ffffff', '#171717', '#f2f3f5' ),
+		'fashion-magazine' => array( '#bd6684', '#fffafd', '#211a1e', '#f7eaf0' ),
+		'travel-magazine' => array( '#167c80', '#fbfffe', '#172c2b', '#e7f2ef' ),
+		'vibrant-news' => array( '#f05a28', '#fffdf8', '#202027', '#fff0e8' ),
+		'classic-magazine' => array( '#b51f32', '#ffffff', '#171717', '#f5f6f7' ),
+	);
+	$palette = $palettes[ $preset ];
+	$css = 'body.mn-preset-' . $preset . '{--accent:' . $palette[0] . ';--paper:' . $palette[1] . ';--ink:' . $palette[2] . ';--soft:' . $palette[3] . ';}';
+	wp_add_inline_style( 'modern-novels-style', $css );
+}
+add_action( 'wp_enqueue_scripts', 'modern_novels_preset_variables', 35 );
 
 function modern_novels_sanitize_checkbox( $value ) { return (bool) $value; }
 function modern_novels_sanitize_hero_count( $value ) { return min( 8, max( 1, absint( $value ) ) ); }
