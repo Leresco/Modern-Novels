@@ -1,5 +1,5 @@
 <?php get_header(); ?>
-<main class="mn-main mn-container"><div class="mn-layout"><div>
+<main class="mn-main mn-container"><div class="<?php echo esc_attr( modern_novels_layout_class() ); ?>"><div>
 <?php while ( have_posts() ) : the_post(); ?>
 <article id="post-<?php the_ID(); ?>" <?php post_class( 'mn-page-content' ); ?>>
 <h1 class="mn-page-title"><?php the_title(); ?></h1>
@@ -8,5 +8,5 @@
 <?php if ( comments_open() || get_comments_number() ) : ?><section class="mn-comments"><?php comments_template(); ?></section><?php endif; ?>
 </article>
 <?php endwhile; ?>
-</div><?php get_sidebar(); ?></div></main>
+</div><?php if ( modern_novels_sidebar_enabled() ) { get_sidebar(); } ?></div></main>
 <?php get_footer(); ?>
