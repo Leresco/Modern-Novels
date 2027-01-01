@@ -785,3 +785,72 @@ function modern_novels_author_profile_shortcode( $atts ) {
 	return ob_get_clean();
 }
 add_shortcode( 'mn_author_profile', 'modern_novels_author_profile_shortcode' );
+
+function modern_novels_register_author_role() {
+	if ( ! get_role( 'mn_novel_author' ) ) {
+		add_role( 'mn_novel_author', __( 'Novel Author', 'modern-novels' ), array(
+			'read' => true,
+			'edit_posts' => true,
+			'edit_published_posts' => true,
+			'upload_files' => true,
+		) );
+	}
+}
+add_action( 'init', 'modern_novels_register_author_role', 5 );
+
+function modern_novels_handle_author_registration() {
+	if ( ! get_option( 'users_can_register' ) ) { wp_die( esc_html__( 'Author registration is currently closed.', 'modern-novels' ) ); }
+	check_admin_referer( 'mn_author_registration' );
+	if ( ! empty( $_POST['mn_website'] ) ) { wp_die( esc_html__( 'Registration could not be completed.', 'modern-novels' ) ); }
+	$username = isset( $_POST['mn_username'] ) ? sanitize_user( wp_unslash( $_POST['mn_username'] ) ) : '';
+	$email = isset( $_POST['mn_email'] ) ? sanitize_email( wp_unslash( $_POST['mn_email'] ) ) : '';
+	$password = isset( $_POST['mn_password'] ) ? (string) wp_unslash( $_POST['mn_password'] ) : '';
+	$pen_name = isset( $_POST['mn_pen_name'] ) ? sanitize_text_field( wp_unslash( $_POST['mn_pen_name'] ) ) : '';
+	if ( ! validate_username( $username ) || username_exists( $username ) || ! is_email( $email ) || email_exists( $email ) || strlen( $password ) < 12 || '' === $pen_name ) {
+		wp_safe_redirect( add_query_arg( 'mn_register', 'invalid', wp_get_referer() ? wp_get_referer() : home_url( '/' ) ) );
+		exit;
+	}
+	$user_id = wp_insert_user( array(
+		'user_login' => $username,
+		'user_email' => $email,
+		'user_pass' => $password,
+		'display_name' => $pen_name,
+		'role' => 'mn_novel_author',
+	) );
+	if ( is_wp_error( $user_id ) ) {
+		wp_safe_redirect( add_query_arg( 'mn_register', 'error', wp_get_referer() ? wp_get_referer() : home_url( '/' ) ) );
+		exit;
+	}
+	wp_safe_redirect( add_query_arg( 'mn_register', 'success', wp_get_referer() ? wp_get_referer() : wp_login_url() ) );
+	exit;
+}
+add_action( 'admin_post_nopriv_mn_author_register', 'modern_novels_handle_author_registration' );
+
+function modern_novels_author_registration_shortcode() {
+	if ( is_user_logged_in() ) { return '<p>' . esc_html__( 'You are already signed in.', 'modern-novels' ) . ' <a href="' . esc_url( get_permalink() ) . '">' . esc_html__( 'Continue', 'modern-novels' ) . '</a></p>'; }
+	if ( ! get_option( 'users_can_register' ) ) { return '<p>' . esc_html__( 'Author registration is closed. Please contact the site administrator.', 'modern-novels' ) . '</p>'; }
+	$notice = '';
+	if ( isset( $_GET['mn_register'] ) ) {
+		$status = sanitize_key( wp_unslash( $_GET['mn_register'] ) );
+		if ( 'success' === $status ) { $notice = __( 'Your author account has been created. Sign in to open your dashboard.', 'modern-novels' ); }
+		elseif ( 'invalid' === $status ) { $notice = __( 'Check your details. Usernames and emails must be unique, and passwords must contain at least 12 characters.', 'modern-novels' ); }
+		else { $notice = __( 'Registration failed. Please try again.', 'modern-novels' ); }
+	}
+	ob_start();
+	?>
+	<div class="mn-author-panel mn-author-registration">
+		<?php if ( $notice ) : ?><p class="mn-author-notice"><?php echo esc_html( $notice ); ?></p><?php endif; ?>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<input type="hidden" name="action" value="mn_author_register"><?php wp_nonce_field( 'mn_author_registration' ); ?>
+			<label><?php esc_html_e( 'Username', 'modern-novels' ); ?><input type="text" name="mn_username" autocomplete="username" required></label>
+			<label><?php esc_html_e( 'Email address', 'modern-novels' ); ?><input type="email" name="mn_email" autocomplete="email" required></label>
+			<label><?php esc_html_e( 'Pen name / display name', 'modern-novels' ); ?><input type="text" name="mn_pen_name" required></label>
+			<label><?php esc_html_e( 'Password (minimum 12 characters)', 'modern-novels' ); ?><input type="password" name="mn_password" autocomplete="new-password" minlength="12" required></label>
+			<label class="mn-author-honeypot" aria-hidden="true"><?php esc_html_e( 'Leave this field empty', 'modern-novels' ); ?><input type="text" name="mn_website" tabindex="-1" autocomplete="off"></label>
+			<button type="submit"><?php esc_html_e( 'Create author account', 'modern-novels' ); ?></button>
+		</form>
+	</div>
+	<?php
+	return ob_get_clean();
+}
+add_shortcode( 'mn_author_register', 'modern_novels_author_registration_shortcode' );
