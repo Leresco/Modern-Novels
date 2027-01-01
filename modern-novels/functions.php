@@ -250,7 +250,7 @@ function modern_novels_design_variables() {
 	$size = modern_novels_sanitize_font_size( get_theme_mod( 'mn_base_font_size', 16 ) );
 	$width = modern_novels_sanitize_site_width( get_theme_mod( 'mn_site_width', 1200 ) );
 	$sidebar = modern_novels_sanitize_sidebar_width( get_theme_mod( 'mn_sidebar_width', 320 ) );
-	$css .= '--width:' . $width . 'px;--sidebar:' . $sidebar . 'px;font-family:' . $font . ';font-size:' . $size . 'px;}';
+	$css .= '--width:' . $width . 'px;--sidebar:' . $sidebar . 'px;}body{font-family:' . $font . ';font-size:' . $size . 'px}.mn-header,.mn-nav-wrap{background:var(--header-bg)}.mn-footer{background:var(--footer-bg)}';
 	if ( 'dark' === modern_novels_sanitize_color_mode( get_theme_mod( 'mn_color_mode', 'light' ) ) ) {
 		$css .= 'body{--ink:#f2f2f2;--muted:#a5aab3;--line:#343840;--paper:#17191d;--soft:#22252b;--header-bg:#202329;--footer-bg:#101114;background:var(--paper);color:var(--ink)}.mn-nav-wrap,.mn-header{background:var(--header-bg);color:var(--ink)}.mn-excerpt,.mn-author-box p{color:#c4c7ce}.mn-archive-intro,.mn-author-box,.mn-entry-content blockquote{background:var(--soft)}.mn-footer{background:var(--footer-bg)}.mn-search input{background:var(--paper);color:var(--ink);border-color:var(--line)}';
 	}
