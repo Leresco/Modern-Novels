@@ -1252,3 +1252,57 @@ function modern_novels_reader_library_shortcode() {
 	return ob_get_clean();
 }
 add_shortcode( 'mn_reader_library', 'modern_novels_reader_library_shortcode' );
+
+
+/* Phase 16: header news ticker, nested navigation and footer pages. */
+function modern_novels_phase16_customize( $wp_customize ) {
+	$wp_customize->add_setting( 'mn_show_news_ticker', array( 'default' => true, 'sanitize_callback' => 'modern_novels_sanitize_checkbox' ) );
+	$wp_customize->add_control( 'mn_show_news_ticker', array( 'label' => __( 'Show header news ticker', 'modern-novels' ), 'section' => 'mn_header_options', 'type' => 'checkbox' ) );
+	$wp_customize->add_setting( 'mn_news_ticker_label', array( 'default' => 'LATEST NEWS', 'sanitize_callback' => 'sanitize_text_field' ) );
+	$wp_customize->add_control( 'mn_news_ticker_label', array( 'label' => __( 'News ticker label', 'modern-novels' ), 'section' => 'mn_header_options', 'type' => 'text' ) );
+	$wp_customize->add_setting( 'mn_news_ticker_count', array( 'default' => 8, 'sanitize_callback' => 'modern_novels_sanitize_ticker_count' ) );
+	$wp_customize->add_control( 'mn_news_ticker_count', array( 'label' => __( 'News ticker items (3–12)', 'modern-novels' ), 'section' => 'mn_header_options', 'type' => 'number', 'input_attrs' => array( 'min' => 3, 'max' => 12 ) ) );
+}
+add_action( 'customize_register', 'modern_novels_phase16_customize', 20 );
+function modern_novels_sanitize_ticker_count( $value ) { return min( 12, max( 3, absint( $value ) ) ); }
+
+function modern_novels_news_ticker() {
+	if ( ! get_theme_mod( 'mn_show_news_ticker', true ) ) { return; }
+	$items = new WP_Query( array( 'post_type' => 'post', 'post_status' => 'publish', 'posts_per_page' => modern_novels_sanitize_ticker_count( get_theme_mod( 'mn_news_ticker_count', 8 ) ), 'ignore_sticky_posts' => true, 'no_found_rows' => true ) );
+	if ( ! $items->have_posts() ) { return; }
+	$label = get_theme_mod( 'mn_news_ticker_label', 'LATEST NEWS' );
+	echo '<div class="mn-news-ticker" aria-label="' . esc_attr__( 'Latest news', 'modern-novels' ) . '"><div class="mn-container mn-news-ticker-inner"><span class="mn-ticker-label">' . esc_html( $label ) . '</span><div class="mn-ticker-window"><div class="mn-ticker-track">';
+	while ( $items->have_posts() ) { $items->the_post(); echo '<a href="' . esc_url( get_permalink() ) . '">' . esc_html( get_the_title() ) . '</a>'; }
+	wp_reset_postdata();
+	echo '</div></div></div></div>';
+}
+
+/* Create starter information pages once when the theme is activated. Existing pages are never overwritten. */
+function modern_novels_create_footer_pages() {
+	$pages = array(
+		'about-us' => array( 'About Us', 'Welcome to our website. We publish stories, articles and useful information for our readers. Update this page with your website history, mission and editorial team.' ),
+		'contact-us' => array( 'Contact Us', 'We would love to hear from you. Please add your official email address, telephone number and other contact details to this page.' ),
+		'disclaimer' => array( 'Disclaimer', 'The information published on this website is provided for general information and entertainment. Please review and customize this disclaimer for your website and its content.' ),
+		'privacy-policy' => array( 'Privacy Policy', 'This page explains how your website collects, uses and protects visitor information. Review and customize this page to reflect your actual privacy practices, cookies, analytics and third-party services.' ),
+		'terms-and-conditions' => array( 'Terms and Conditions', 'By using this website, visitors agree to comply with the website rules and applicable laws. Add your full terms of use, publishing rules and membership conditions to this page.' ),
+	);
+	foreach ( $pages as $slug => $page ) {
+		if ( ! get_page_by_path( $slug, OBJECT, 'page' ) ) {
+			wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => $page[0], 'post_name' => $slug, 'post_content' => '<p>' . esc_html( $page[1] ) . '</p>' ) );
+		}
+	}
+}
+add_action( 'after_switch_theme', 'modern_novels_create_footer_pages' );
+
+function modern_novels_footer_policy_links() {
+	$slugs = array( 'about-us', 'contact-us', 'disclaimer', 'privacy-policy', 'terms-and-conditions' );
+	$labels = array( 'About Us', 'Contact Us', 'Disclaimer', 'Privacy Policy', 'Terms and Conditions' );
+	echo '<nav class="mn-footer-pages" aria-label="' . esc_attr__( 'Footer information', 'modern-novels' ) . '"><ul>';
+	foreach ( $slugs as $index => $slug ) {
+		$page = get_page_by_path( $slug, OBJECT, 'page' );
+		if ( $page && 'publish' === $page->post_status ) {
+			echo '<li><a href="' . esc_url( get_permalink( $page ) ) . '">' . esc_html( $labels[ $index ] ) . '</a></li>';
+		}
+	}
+	echo '</ul></nav>';
+}
