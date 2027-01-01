@@ -9,4 +9,4 @@
 <button class="mn-mobile-toggle" type="button" aria-expanded="false" aria-controls="mn-primary-menu"><?php esc_html_e( 'Menu', 'modern-novels' ); ?></button>
 <?php wp_nav_menu( array( 'theme_location' => 'primary', 'container' => false, 'menu_id' => 'mn-primary-menu', 'menu_class' => 'mn-menu', 'fallback_cb' => false ) ); ?>
 <?php if ( get_theme_mod( 'mn_show_search', true ) ) : ?><form class="mn-search" role="search" method="get" action="<?php echo esc_url( home_url( '/' ) ); ?>"><label class="screen-reader-text" for="mn-search-field"><?php esc_html_e( 'Search', 'modern-novels' ); ?></label><input id="mn-search-field" type="search" name="s" placeholder="<?php esc_attr_e( 'Search…', 'modern-novels' ); ?>" value="<?php echo esc_attr( get_search_query() ); ?>"><button type="submit"><?php esc_html_e( 'Search', 'modern-novels' ); ?></button></form><?php endif; ?>
-</div></nav>
+</div></nav>\n<?php modern_novels_news_ticker(); ?>
