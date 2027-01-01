@@ -1059,7 +1059,8 @@ function modern_novels_paystack_verify_reference( $reference ) {
 	$reference = sanitize_text_field( $reference );
 	if ( ! $secret || ! $reference ) { return false; }
 	$payment_id = modern_novels_find_payment_by_reference( $reference );
-	if ( ! $payment_id || 'success' === get_post_meta( $payment_id, '_mn_payment_status', true ) ) { return false; }
+	if ( ! $payment_id ) { return false; }
+	if ( 'success' === get_post_meta( $payment_id, '_mn_payment_status', true ) ) { return true; }
 	$response = wp_remote_get( 'https://api.paystack.co/transaction/verify/' . rawurlencode( $reference ), array( 'timeout' => 25, 'headers' => array( 'Authorization' => 'Bearer ' . $secret, 'Accept' => 'application/json' ) ) );
 	if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) { return false; }
 	$body = json_decode( wp_remote_retrieve_body( $response ), true );
@@ -1108,7 +1109,7 @@ function modern_novels_membership_status_shortcode() {
 	$expires = absint( get_user_meta( $user_id, '_mn_membership_expires', true ) );
 	if ( modern_novels_user_has_premium_access( $user_id ) ) {
 		$label = $expires ? date_i18n( get_option( 'date_format' ), $expires ) : __( 'Administrator access', 'modern-novels' );
-		return '<div class="mn-membership-panel is-premium"><strong>' . esc_html__( 'Premium membership active', 'modern-novels' ) . '</strong><p>' . esc_html( sprintf( __( 'Your access is valid until %s.', 'modern-novels' ), $label ) ) . '</p></div>';
+		return '<div class="mn-membership-panel is-premium"><strong>' . esc_html__( 'Premium membership active', 'modern-novels' ) . '</strong><p>' . esc_html( sprintf( __( 'Your access is valid until %s.', 'modern-novels' ), $label ) ) . '</p><p>' . esc_html__( 'You can extend your membership at any time:', 'modern-novels' ) . '</p></div>' . do_shortcode( '[mn_membership_plans]' );
 	}
 	$message = isset( $_GET['mn_payment_result'] ) && 'success' === sanitize_key( wp_unslash( $_GET['mn_payment_result'] ) ) ? '<p class="mn-payment-success">' . esc_html__( 'Payment confirmed. Your premium membership is now active.', 'modern-novels' ) . '</p>' : ( isset( $_GET['mn_payment_result'] ) ? '<p class="mn-payment-error">' . esc_html__( 'We could not confirm this payment. Contact support if you were charged.', 'modern-novels' ) . '</p>' : '' );
 	return '<div class="mn-membership-panel"><strong>' . esc_html__( 'Free reader account', 'modern-novels' ) . '</strong>' . $message . '<p>' . esc_html__( 'Choose a plan below to unlock premium chapters.', 'modern-novels' ) . '</p></div>' . do_shortcode( '[mn_membership_plans]' );
