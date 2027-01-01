@@ -1,0 +1,12 @@
+<?php get_header(); ?>
+<main class="mn-main mn-container"><div class="mn-layout"><section>
+<h1 class="mn-section-heading"><?php esc_html_e( 'Latest Stories', 'modern-novels' ); ?></h1>
+<?php if ( have_posts() ) : ?><div class="mn-post-grid"><?php while ( have_posts() ) : the_post(); ?>
+<article id="post-<?php the_ID(); ?>" <?php post_class( 'mn-card' ); ?>>
+<?php if ( has_post_thumbnail() ) : ?><a class="mn-card-image" href="<?php the_permalink(); ?>"><?php the_post_thumbnail( 'modern-novels-featured', array( 'loading' => 'lazy' ) ); ?></a><?php endif; ?>
+<div class="mn-meta"><?php echo esc_html( get_the_date() ); ?> · <?php the_category( ', ' ); ?></div>
+<h2 class="mn-card-title"><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></h2><div class="mn-excerpt"><?php the_excerpt(); ?></div>
+</article><?php endwhile; ?></div><div class="mn-pagination"><?php the_posts_pagination(); ?></div>
+<?php else : ?><p><?php esc_html_e( 'No posts found. Publish your first story to get started.', 'modern-novels' ); ?></p><?php endif; ?>
+</section><?php get_sidebar(); ?></div></main>
+<?php get_footer(); ?>
