@@ -19,7 +19,7 @@ function modern_novels_setup() {
 add_action( 'after_setup_theme', 'modern_novels_setup' );
 
 function modern_novels_assets() {
-	wp_enqueue_style( 'modern-novels-style', get_stylesheet_uri(), array(), '1.9.0' );
+	wp_enqueue_style( 'modern-novels-style', get_stylesheet_uri(), array(), '1.11.0' );
 	wp_enqueue_script( 'modern-novels-navigation', get_template_directory_uri() . '/assets/js/navigation.js', array(), '1.10.0', true );
 }
 add_action( 'wp_enqueue_scripts', 'modern_novels_assets' );
@@ -50,6 +50,10 @@ function modern_novels_customize_register( $wp_customize ) {
 	$wp_customize->add_section( 'mn_header_options', array( 'title' => __( 'Header & Navigation', 'modern-novels' ), 'panel' => 'mn_theme_options' ) );
 	$wp_customize->add_setting( 'mn_show_topbar', array( 'default' => true, 'sanitize_callback' => 'modern_novels_sanitize_checkbox' ) );
 	$wp_customize->add_control( 'mn_show_topbar', array( 'label' => __( 'Show top information bar', 'modern-novels' ), 'section' => 'mn_header_options', 'type' => 'checkbox' ) );
+	$wp_customize->add_setting( 'mn_show_header_tagline', array( 'default' => true, 'sanitize_callback' => 'modern_novels_sanitize_checkbox' ) );
+	$wp_customize->add_control( 'mn_show_header_tagline', array( 'label' => __( 'Show tagline in top information bar', 'modern-novels' ), 'section' => 'mn_header_options', 'type' => 'checkbox' ) );
+	$wp_customize->add_setting( 'mn_show_header_description', array( 'default' => true, 'sanitize_callback' => 'modern_novels_sanitize_checkbox' ) );
+	$wp_customize->add_control( 'mn_show_header_description', array( 'label' => __( 'Show site description below the site title/logo', 'modern-novels' ), 'section' => 'mn_header_options', 'type' => 'checkbox' ) );
 	$wp_customize->add_setting( 'mn_show_search', array( 'default' => true, 'sanitize_callback' => 'modern_novels_sanitize_checkbox' ) );
 	$wp_customize->add_control( 'mn_show_search', array( 'label' => __( 'Show navigation search', 'modern-novels' ), 'section' => 'mn_header_options', 'type' => 'checkbox' ) );
 
