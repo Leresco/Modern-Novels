@@ -38,3 +38,8 @@ Tags: blog, news, entertainment, custom-logo, custom-menu, featured-images, righ
 .mn-layout.mn-sidebar-left>.mn-sidebar{grid-column:1;grid-row:1}
 .mn-layout.mn-sidebar-left>.mn-content,.mn-layout.mn-sidebar-left>section,.mn-layout.mn-sidebar-left>div:first-child{grid-column:2;grid-row:1}
 @media(max-width:700px){.mn-layout.mn-sidebar-left{grid-template-columns:1fr}.mn-layout.mn-sidebar-left>.mn-sidebar,.mn-layout.mn-sidebar-left>.mn-content,.mn-layout.mn-sidebar-left>section,.mn-layout.mn-sidebar-left>div:first-child{grid-column:1;grid-row:auto}}
+
+
+/* Phase 6: social profiles and sharing UI. */
+.mn-social-links{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.mn-social-link{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:1px solid currentColor;border-radius:50%;font-size:13px;font-weight:800;line-height:1}.mn-header-social{margin-left:auto}.mn-header-inner{flex-wrap:wrap}.mn-footer-social{margin-top:18px;color:#fff}.mn-author-social{margin-top:12px}.mn-share{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:30px 0;padding:18px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.mn-share h2{width:100%;font-size:15px;margin:0 0 3px}.mn-share-button{display:inline-flex;align-items:center;justify-content:center;padding:8px 13px;background:var(--accent);color:#fff!important;font-size:12px;font-weight:800;border-radius:3px}.mn-share-button:hover{opacity:.85}.mn-author-box .mn-social-link{color:var(--accent)}
+@media(max-width:700px){.mn-header-social{margin-left:0}.mn-header-inner{align-items:flex-start;flex-direction:column}.mn-share{align-items:flex-start}.mn-share-button{flex:1 1 auto}}
