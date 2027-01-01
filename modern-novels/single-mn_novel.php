@@ -16,6 +16,24 @@ get_header();
 			</div>
 		</header>
 		<?php $chapters = modern_novels_chapters_for_novel( get_the_ID() ); ?>
+		<section class="mn-reader-community" id="mn-reader-reviews">
+			<div class="mn-rating-summary"><?php $rating_data = modern_novels_novel_rating_data( get_the_ID() ); ?>
+				<strong><?php echo esc_html( $rating_data['count'] ? number_format_i18n( $rating_data['average'], 1 ) . ' / 5' : __( 'Not rated yet', 'modern-novels' ) ); ?></strong>
+				<span><?php echo esc_html( sprintf( _n( '%s reader rating', '%s reader ratings', $rating_data['count'], 'modern-novels' ), number_format_i18n( $rating_data['count'] ) ) ); ?></span>
+			</div>
+			<?php echo modern_novels_reader_bookmark_button( get_the_ID() ); ?>
+			<?php if ( is_user_logged_in() ) : $user_ratings = get_post_meta( get_the_ID(), '_mn_reader_ratings', true ); $user_ratings = is_array( $user_ratings ) ? $user_ratings : array(); ?>
+				<form class="mn-rating-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<input type="hidden" name="action" value="mn_rate_novel"><input type="hidden" name="novel_id" value="<?php echo esc_attr( get_the_ID() ); ?>">
+					<?php wp_nonce_field( 'mn_rate_novel_' . get_the_ID() ); ?>
+					<label for="mn-rating"><?php esc_html_e( 'Your rating', 'modern-novels' ); ?></label>
+					<select id="mn-rating" name="rating" required><option value=""><?php esc_html_e( 'Choose a rating', 'modern-novels' ); ?></option><?php for ( $i = 5; $i >= 1; $i-- ) : ?><option value="<?php echo esc_attr( $i ); ?>" <?php selected( isset( $user_ratings[ get_current_user_id() ] ) ? $user_ratings[ get_current_user_id() ] : 0, $i ); ?>><?php echo esc_html( $i . ' / 5' ); ?></option><?php endfor; ?></select>
+					<button type="submit"><?php esc_html_e( 'Submit rating', 'modern-novels' ); ?></button>
+				</form>
+			<?php else : ?><p><?php echo wp_kses_post( sprintf( __( '<a href="%s">Sign in</a> to rate and save this novel.', 'modern-novels' ), esc_url( wp_login_url( get_permalink() ) ) ) ); ?></p><?php endif; ?>
+			<h2 class="mn-section-heading"><?php esc_html_e( 'Reader reviews', 'modern-novels' ); ?></h2>
+			<?php if ( comments_open() || get_comments_number() ) : comments_template(); else : ?><p><?php esc_html_e( 'Reader reviews are currently closed.', 'modern-novels' ); ?></p><?php endif; ?>
+		</section>
 		<section class="mn-novel-chapters">
 			<h2 class="mn-section-heading"><?php esc_html_e( 'Chapters', 'modern-novels' ); ?> <span>(<?php echo esc_html( number_format_i18n( $chapters->found_posts ) ); ?>)</span></h2>
 			<?php if ( $chapters->have_posts() ) : ?>
