@@ -257,3 +257,130 @@ function modern_novels_design_variables() {
 	wp_add_inline_style( 'modern-novels-style', $css );
 }
 add_action( 'wp_enqueue_scripts', 'modern_novels_design_variables', 30 );
+
+
+/* Phase 6: social profile links, sharing and social metadata. */
+function modern_novels_social_networks() {
+	return array(
+		'facebook'  => array( 'label' => 'Facebook', 'setting' => 'mn_social_facebook' ),
+		'x'         => array( 'label' => 'X', 'setting' => 'mn_social_x' ),
+		'whatsapp'  => array( 'label' => 'WhatsApp', 'setting' => 'mn_social_whatsapp' ),
+		'instagram' => array( 'label' => 'Instagram', 'setting' => 'mn_social_instagram' ),
+		'tiktok'    => array( 'label' => 'TikTok', 'setting' => 'mn_social_tiktok' ),
+	);
+}
+function modern_novels_social_url( $network ) {
+	$networks = modern_novels_social_networks();
+	if ( ! isset( $networks[ $network ] ) ) { return ''; }
+	return esc_url( get_theme_mod( $networks[ $network ]['setting'], '' ) );
+}
+function modern_novels_social_links( $class = 'mn-social-links' ) {
+	$networks = modern_novels_social_networks();
+	$symbols = array( 'facebook' => 'f', 'x' => '𝕏', 'whatsapp' => 'wa', 'instagram' => 'ig', 'tiktok' => '♪' );
+	$items = '';
+	foreach ( $networks as $key => $network ) {
+		$url = modern_novels_social_url( $key );
+		if ( ! $url ) { continue; }
+		$items .= '<a class="mn-social-link mn-social-' . esc_attr( $key ) . '" href="' . $url . '" target="_blank" rel="noopener noreferrer" aria-label="' . esc_attr( $network['label'] ) . '" title="' . esc_attr( $network['label'] ) . '"><span aria-hidden="true">' . esc_html( $symbols[ $key ] ) . '</span></a>';
+	}
+	if ( ! $items ) { return ''; }
+	return '<nav class="' . esc_attr( $class ) . '" aria-label="' . esc_attr__( 'Social media links', 'modern-novels' ) . '">' . $items . '</nav>';
+}
+function modern_novels_social_customizer( $wp_customize ) {
+	$wp_customize->add_section( 'mn_social_options', array(
+		'title' => __( 'Social Media', 'modern-novels' ),
+		'panel' => 'mn_theme_options',
+		'priority' => 38,
+		'description' => __( 'Add your public profile URLs. Leave a field blank to hide its icon.', 'modern-novels' ),
+	) );
+	foreach ( modern_novels_social_networks() as $network => $config ) {
+		$wp_customize->add_setting( $config['setting'], array( 'default' => '', 'sanitize_callback' => 'esc_url_raw' ) );
+		$wp_customize->add_control( $config['setting'], array(
+			'label' => sprintf( __( '%s profile URL', 'modern-novels' ), $config['label'] ),
+			'section' => 'mn_social_options',
+			'type' => 'url',
+		) );
+	}
+	$wp_customize->add_setting( 'mn_show_social_header', array( 'default' => true, 'sanitize_callback' => 'modern_novels_sanitize_checkbox' ) );
+	$wp_customize->add_control( 'mn_show_social_header', array( 'label' => __( 'Show social links in header', 'modern-novels' ), 'section' => 'mn_social_options', 'type' => 'checkbox' ) );
+	$wp_customize->add_setting( 'mn_show_social_footer', array( 'default' => true, 'sanitize_callback' => 'modern_novels_sanitize_checkbox' ) );
+	$wp_customize->add_control( 'mn_show_social_footer', array( 'label' => __( 'Show social links in footer', 'modern-novels' ), 'section' => 'mn_social_options', 'type' => 'checkbox' ) );
+}
+add_action( 'customize_register', 'modern_novels_social_customizer' );
+
+/* Author social profile fields. */
+function modern_novels_author_social_fields( $user ) {
+	?>
+	<h2><?php esc_html_e( 'Author Social Profiles', 'modern-novels' ); ?></h2>
+	<table class="form-table" role="presentation">
+		<?php foreach ( modern_novels_social_networks() as $network => $config ) : $field = 'mn_author_' . $network; ?>
+		<tr>
+			<th><label for="<?php echo esc_attr( $field ); ?>"><?php echo esc_html( $config['label'] ); ?></label></th>
+			<td><input type="url" class="regular-text" name="<?php echo esc_attr( $field ); ?>" id="<?php echo esc_attr( $field ); ?>" value="<?php echo esc_attr( get_user_meta( $user->ID, $field, true ) ); ?>" /></td>
+		</tr>
+		<?php endforeach; ?>
+	</table>
+	<?php
+}
+add_action( 'show_user_profile', 'modern_novels_author_social_fields' );
+add_action( 'edit_user_profile', 'modern_novels_author_social_fields' );
+function modern_novels_save_author_social_fields( $user_id ) {
+	if ( ! current_user_can( 'edit_user', $user_id ) ) { return; }
+	foreach ( modern_novels_social_networks() as $network => $config ) {
+		$field = 'mn_author_' . $network;
+		if ( isset( $_POST[ $field ] ) ) {
+			update_user_meta( $user_id, $field, esc_url_raw( wp_unslash( $_POST[ $field ] ) ) );
+		}
+	}
+}
+add_action( 'personal_options_update', 'modern_novels_save_author_social_fields' );
+add_action( 'edit_user_profile_update', 'modern_novels_save_author_social_fields' );
+function modern_novels_author_social_links( $user_id ) {
+	$symbols = array( 'facebook' => 'f', 'x' => '𝕏', 'whatsapp' => 'wa', 'instagram' => 'ig', 'tiktok' => '♪' );
+	$items = '';
+	foreach ( modern_novels_social_networks() as $network => $config ) {
+		$url = esc_url( get_user_meta( $user_id, 'mn_author_' . $network, true ) );
+		if ( $url ) {
+			$items .= '<a class="mn-social-link mn-social-' . esc_attr( $network ) . '" href="' . $url . '" target="_blank" rel="noopener noreferrer" aria-label="' . esc_attr( $config['label'] ) . '"><span aria-hidden="true">' . esc_html( $symbols[ $network ] ) . '</span></a>';
+		}
+	}
+	return $items ? '<nav class="mn-social-links mn-author-social" aria-label="' . esc_attr__( 'Author social profiles', 'modern-novels' ) . '">' . $items . '</nav>' : '';
+}
+
+/* Open Graph and Twitter-compatible card metadata. */
+function modern_novels_social_meta() {
+	if ( is_admin() || is_feed() || is_robots() ) { return; }
+	$title = wp_get_document_title();
+	$description = '';
+	if ( is_singular() ) {
+		$post = get_queried_object();
+		if ( $post instanceof WP_Post ) {
+			$description = has_excerpt( $post ) ? get_the_excerpt( $post ) : wp_trim_words( wp_strip_all_tags( strip_shortcodes( $post->post_content ) ), 32, '…' );
+		}
+	} elseif ( is_category() || is_tag() || is_author() ) {
+		$description = wp_strip_all_tags( get_the_archive_description() );
+	}
+	if ( ! $description ) { $description = get_bloginfo( 'description' ); }
+	$image = '';
+	if ( is_singular() && has_post_thumbnail() ) {
+		$image = get_the_post_thumbnail_url( get_queried_object_id(), 'large' );
+	}
+	if ( ! $image && has_custom_logo() ) {
+		$logo_id = get_theme_mod( 'custom_logo' );
+		$logo = wp_get_attachment_image_src( $logo_id, 'full' );
+		if ( $logo ) { $image = $logo[0]; }
+	}
+	$type = is_singular() && 'post' === get_post_type() ? 'article' : 'website';
+	echo "\n<meta property=\"og:locale\" content=\"" . esc_attr( get_locale() ) . "\">\n";
+	echo '<meta property="og:type" content="' . esc_attr( $type ) . '">' . "\n";
+	echo '<meta property="og:site_name" content="' . esc_attr( get_bloginfo( 'name' ) ) . '">' . "\n";
+	echo '<meta property="og:title" content="' . esc_attr( $title ) . '">' . "\n";
+	echo '<meta property="og:description" content="' . esc_attr( wp_trim_words( wp_strip_all_tags( $description ), 40, '…' ) ) . '">' . "\n";
+	echo '<meta property="og:url" content="' . esc_url( is_singular() ? get_permalink() : home_url( add_query_arg( array(), $GLOBALS['wp']->request ) ) ) . '">' . "\n";
+	if ( $image ) { echo '<meta property="og:image" content="' . esc_url( $image ) . '">' . "\n"; }
+	echo '<meta name="twitter:card" content="' . ( $image ? 'summary_large_image' : 'summary' ) . '">' . "\n";
+	echo '<meta name="twitter:title" content="' . esc_attr( $title ) . '">' . "\n";
+	echo '<meta name="twitter:description" content="' . esc_attr( wp_trim_words( wp_strip_all_tags( $description ), 40, '…' ) ) . '">' . "\n";
+	if ( $image ) { echo '<meta name="twitter:image" content="' . esc_url( $image ) . '">' . "\n"; }
+}
+add_action( 'wp_head', 'modern_novels_social_meta', 5 );
