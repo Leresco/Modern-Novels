@@ -101,3 +101,159 @@ function modern_novels_sidebar_enabled() {
 function modern_novels_layout_class() {
 	return 'mn-layout' . ( 'left' === get_theme_mod( 'mn_sidebar_position', 'right' ) ? ' mn-sidebar-left' : '' );
 }
+
+/* Phase 5: colors, typography and appearance controls. */
+function modern_novels_customize_design( $wp_customize ) {
+	$wp_customize->add_section( 'mn_design_options', array(
+		'title'       => __( 'Colors & Appearance', 'modern-novels' ),
+		'panel'       => 'mn_theme_options',
+		'priority'    => 35,
+		'description' => __( 'Set the site colors and choose a light or dark appearance.', 'modern-novels' ),
+	) );
+
+	$colors = array(
+		'mn_color_accent'    => array( __( 'Accent color', 'modern-novels' ), '#b51f32' ),
+		'mn_color_text'      => array( __( 'Main text color', 'modern-novels' ), '#171717' ),
+		'mn_color_muted'     => array( __( 'Muted text color', 'modern-novels' ), '#6b7280' ),
+		'mn_color_background'=> array( __( 'Page background', 'modern-novels' ), '#ffffff' ),
+		'mn_color_surface'   => array( __( 'Soft surface color', 'modern-novels' ), '#f5f6f7' ),
+		'mn_color_line'      => array( __( 'Borders and separators', 'modern-novels' ), '#e5e7eb' ),
+		'mn_color_header'    => array( __( 'Header and navigation background', 'modern-novels' ), '#ffffff' ),
+		'mn_color_footer'    => array( __( 'Footer background', 'modern-novels' ), '#171717' ),
+	);
+	foreach ( $colors as $setting => $config ) {
+		$wp_customize->add_setting( $setting, array(
+			'default'           => $config[1],
+			'sanitize_callback' => 'sanitize_hex_color',
+			'transport'         => 'refresh',
+		) );
+		$wp_customize->add_control( new WP_Customize_Color_Control( $wp_customize, $setting, array(
+			'label'   => $config[0],
+			'section' => 'mn_design_options',
+		) ) );
+	}
+
+	$wp_customize->add_setting( 'mn_color_mode', array(
+		'default'           => 'light',
+		'sanitize_callback' => 'modern_novels_sanitize_color_mode',
+	) );
+	$wp_customize->add_control( 'mn_color_mode', array(
+		'label'   => __( 'Appearance mode', 'modern-novels' ),
+		'section' => 'mn_design_options',
+		'type'    => 'select',
+		'choices' => array(
+			'light' => __( 'Light', 'modern-novels' ),
+			'dark'  => __( 'Dark', 'modern-novels' ),
+		),
+	) );
+
+	$wp_customize->add_section( 'mn_typography_options', array(
+		'title'    => __( 'Typography', 'modern-novels' ),
+		'panel'    => 'mn_theme_options',
+		'priority' => 36,
+	) );
+	$wp_customize->add_setting( 'mn_font_family', array(
+		'default'           => 'Arial, Helvetica, sans-serif',
+		'sanitize_callback' => 'modern_novels_sanitize_font',
+	) );
+	$wp_customize->add_control( 'mn_font_family', array(
+		'label'   => __( 'Website font family', 'modern-novels' ),
+		'section' => 'mn_typography_options',
+		'type'    => 'select',
+		'choices' => array(
+			'Arial, Helvetica, sans-serif' => 'Arial',
+			'Georgia, serif'                => 'Georgia',
+			'Verdana, Geneva, sans-serif'   => 'Verdana',
+			'Tahoma, Geneva, sans-serif'    => 'Tahoma',
+			"'Trebuchet MS', sans-serif"    => 'Trebuchet MS',
+			"'Times New Roman', serif"      => 'Times New Roman',
+			'system-ui, sans-serif'         => 'System UI',
+		),
+	) );
+	$wp_customize->add_setting( 'mn_base_font_size', array(
+		'default'           => 16,
+		'sanitize_callback' => 'modern_novels_sanitize_font_size',
+	) );
+	$wp_customize->add_control( 'mn_base_font_size', array(
+		'label'       => __( 'Base font size in pixels (14–22)', 'modern-novels' ),
+		'section'     => 'mn_typography_options',
+		'type'        => 'number',
+		'input_attrs' => array( 'min' => 14, 'max' => 22, 'step' => 1 ),
+	) );
+
+	$wp_customize->add_section( 'mn_width_options', array(
+		'title'    => __( 'Content Width', 'modern-novels' ),
+		'panel'    => 'mn_theme_options',
+		'priority' => 37,
+	) );
+	$wp_customize->add_setting( 'mn_site_width', array(
+		'default'           => 1200,
+		'sanitize_callback' => 'modern_novels_sanitize_site_width',
+	) );
+	$wp_customize->add_control( 'mn_site_width', array(
+		'label'       => __( 'Maximum site width in pixels (960–1500)', 'modern-novels' ),
+		'section'     => 'mn_width_options',
+		'type'        => 'number',
+		'input_attrs' => array( 'min' => 960, 'max' => 1500, 'step' => 10 ),
+	) );
+	$wp_customize->add_setting( 'mn_sidebar_width', array(
+		'default'           => 320,
+		'sanitize_callback' => 'modern_novels_sanitize_sidebar_width',
+	) );
+	$wp_customize->add_control( 'mn_sidebar_width', array(
+		'label'       => __( 'Sidebar width in pixels (240–420)', 'modern-novels' ),
+		'section'     => 'mn_width_options',
+		'type'        => 'number',
+		'input_attrs' => array( 'min' => 240, 'max' => 420, 'step' => 10 ),
+	) );
+}
+add_action( 'customize_register', 'modern_novels_customize_design' );
+
+function modern_novels_sanitize_color_mode( $value ) {
+	return in_array( $value, array( 'light', 'dark' ), true ) ? $value : 'light';
+}
+function modern_novels_sanitize_font( $value ) {
+	$fonts = array( 'Arial, Helvetica, sans-serif', 'Georgia, serif', 'Verdana, Geneva, sans-serif', 'Tahoma, Geneva, sans-serif', "'Trebuchet MS', sans-serif", "'Times New Roman', serif", 'system-ui, sans-serif' );
+	return in_array( $value, $fonts, true ) ? $value : 'Arial, Helvetica, sans-serif';
+}
+function modern_novels_sanitize_font_size( $value ) { return min( 22, max( 14, absint( $value ) ) ); }
+function modern_novels_sanitize_site_width( $value ) { return min( 1500, max( 960, absint( $value ) ) ); }
+function modern_novels_sanitize_sidebar_width( $value ) { return min( 420, max( 240, absint( $value ) ) ); }
+
+function modern_novels_design_variables() {
+	$defaults = array(
+		'mn_color_accent'     => '#b51f32',
+		'mn_color_text'       => '#171717',
+		'mn_color_muted'      => '#6b7280',
+		'mn_color_background' => '#ffffff',
+		'mn_color_surface'    => '#f5f6f7',
+		'mn_color_line'       => '#e5e7eb',
+		'mn_color_header'     => '#ffffff',
+		'mn_color_footer'     => '#171717',
+	);
+	$css = ':root{';
+	$map = array(
+		'mn_color_accent' => '--accent',
+		'mn_color_text' => '--ink',
+		'mn_color_muted' => '--muted',
+		'mn_color_background' => '--paper',
+		'mn_color_surface' => '--soft',
+		'mn_color_line' => '--line',
+		'mn_color_header' => '--header-bg',
+		'mn_color_footer' => '--footer-bg',
+	);
+	foreach ( $map as $setting => $variable ) {
+		$color = sanitize_hex_color( get_theme_mod( $setting, $defaults[ $setting ] ) );
+		if ( $color ) { $css .= $variable . ':' . $color . ';'; }
+	}
+	$font = modern_novels_sanitize_font( get_theme_mod( 'mn_font_family', 'Arial, Helvetica, sans-serif' ) );
+	$size = modern_novels_sanitize_font_size( get_theme_mod( 'mn_base_font_size', 16 ) );
+	$width = modern_novels_sanitize_site_width( get_theme_mod( 'mn_site_width', 1200 ) );
+	$sidebar = modern_novels_sanitize_sidebar_width( get_theme_mod( 'mn_sidebar_width', 320 ) );
+	$css .= '--width:' . $width . 'px;--sidebar:' . $sidebar . 'px;font-family:' . $font . ';font-size:' . $size . 'px;}';
+	if ( 'dark' === modern_novels_sanitize_color_mode( get_theme_mod( 'mn_color_mode', 'light' ) ) ) {
+		$css .= 'body{--ink:#f2f2f2;--muted:#a5aab3;--line:#343840;--paper:#17191d;--soft:#22252b;--header-bg:#202329;--footer-bg:#101114;background:var(--paper);color:var(--ink)}.mn-nav-wrap,.mn-header{background:var(--header-bg);color:var(--ink)}.mn-excerpt,.mn-author-box p{color:#c4c7ce}.mn-archive-intro,.mn-author-box,.mn-entry-content blockquote{background:var(--soft)}.mn-footer{background:var(--footer-bg)}.mn-search input{background:var(--paper);color:var(--ink);border-color:var(--line)}';
+	}
+	wp_add_inline_style( 'modern-novels-style', $css );
+}
+add_action( 'wp_enqueue_scripts', 'modern_novels_design_variables', 30 );
