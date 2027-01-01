@@ -523,3 +523,76 @@ function modern_novels_chapters_for_novel( $novel_id, $limit = -1 ) {
 		'meta_query' => array( array( 'key' => '_mn_chapter_novel', 'value' => absint( $novel_id ), 'compare' => '=' ) ),
 	) );
 }
+
+/* Phase 10: discovery, ratings, reviews and reader bookmarks. */
+function modern_novels_reader_features_support() {
+	add_post_type_support( 'mn_novel', 'comments' );
+}
+add_action( 'init', 'modern_novels_reader_features_support', 20 );
+
+function modern_novels_novel_rating_data( $novel_id ) {
+	$ratings = get_post_meta( $novel_id, '_mn_reader_ratings', true );
+	$ratings = is_array( $ratings ) ? $ratings : array();
+	$count = count( $ratings );
+	$average = $count ? array_sum( array_map( 'absint', $ratings ) ) / $count : 0;
+	return array( 'average' => $average, 'count' => $count );
+}
+
+function modern_novels_handle_rating() {
+	if ( ! is_user_logged_in() ) { wp_die( esc_html__( 'Please sign in to rate a novel.', 'modern-novels' ) ); }
+	$novel_id = isset( $_POST['novel_id'] ) ? absint( $_POST['novel_id'] ) : 0;
+	check_admin_referer( 'mn_rate_novel_' . $novel_id );
+	if ( 'mn_novel' !== get_post_type( $novel_id ) ) { wp_die( esc_html__( 'Invalid novel.', 'modern-novels' ) ); }
+	$rating = isset( $_POST['rating'] ) ? absint( $_POST['rating'] ) : 0;
+	if ( $rating < 1 || $rating > 5 ) { wp_die( esc_html__( 'Choose a rating from 1 to 5.', 'modern-novels' ) ); }
+	$ratings = get_post_meta( $novel_id, '_mn_reader_ratings', true );
+	$ratings = is_array( $ratings ) ? $ratings : array();
+	$ratings[ get_current_user_id() ] = $rating;
+	update_post_meta( $novel_id, '_mn_reader_ratings', $ratings );
+	wp_safe_redirect( get_permalink( $novel_id ) . '#mn-reader-reviews' );
+	exit;
+}
+add_action( 'admin_post_mn_rate_novel', 'modern_novels_handle_rating' );
+add_action( 'admin_post_nopriv_mn_rate_novel', 'modern_novels_handle_rating' );
+
+function modern_novels_handle_bookmark() {
+	if ( ! is_user_logged_in() ) { wp_die( esc_html__( 'Please sign in to save novels.', 'modern-novels' ) ); }
+	$novel_id = isset( $_POST['novel_id'] ) ? absint( $_POST['novel_id'] ) : 0;
+	check_admin_referer( 'mn_bookmark_novel_' . $novel_id );
+	if ( 'mn_novel' !== get_post_type( $novel_id ) ) { wp_die( esc_html__( 'Invalid novel.', 'modern-novels' ) ); }
+	$user_id = get_current_user_id();
+	$bookmarks = get_user_meta( $user_id, '_mn_saved_novels', true );
+	$bookmarks = is_array( $bookmarks ) ? array_map( 'absint', $bookmarks ) : array();
+	if ( in_array( $novel_id, $bookmarks, true ) ) {
+		$bookmarks = array_values( array_diff( $bookmarks, array( $novel_id ) ) );
+	} else {
+		$bookmarks[] = $novel_id;
+		$bookmarks = array_values( array_unique( $bookmarks ) );
+	}
+	update_user_meta( $user_id, '_mn_saved_novels', $bookmarks );
+	$redirect = wp_get_referer() ? wp_get_referer() : get_permalink( $novel_id );
+	wp_safe_redirect( $redirect );
+	exit;
+}
+add_action( 'admin_post_mn_toggle_bookmark', 'modern_novels_handle_bookmark' );
+add_action( 'admin_post_nopriv_mn_toggle_bookmark', 'modern_novels_handle_bookmark' );
+
+function modern_novels_reader_bookmark_button( $novel_id ) {
+	if ( ! is_user_logged_in() ) {
+		return '<a class="mn-bookmark-link" href="' . esc_url( wp_login_url( get_permalink( $novel_id ) ) ) . '">' . esc_html__( 'Sign in to save', 'modern-novels' ) . '</a>';
+	}
+	$bookmarks = get_user_meta( get_current_user_id(), '_mn_saved_novels', true );
+	$bookmarks = is_array( $bookmarks ) ? array_map( 'absint', $bookmarks ) : array();
+	$saved = in_array( absint( $novel_id ), $bookmarks, true );
+	$label = $saved ? __( 'Remove from my reading list', 'modern-novels' ) : __( 'Save to my reading list', 'modern-novels' );
+	$html = '<form class="mn-bookmark-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="mn_toggle_bookmark"><input type="hidden" name="novel_id" value="' . absint( $novel_id ) . '">';
+	$html .= wp_nonce_field( 'mn_bookmark_novel_' . absint( $novel_id ), '_wpnonce', true, false );
+	$html .= '<button type="submit">' . esc_html( $label ) . '</button></form>';
+	return $html;
+}
+
+function modern_novels_novel_discovery_query( $args = array() ) {
+	$defaults = array( 'post_type' => 'mn_novel', 'post_status' => 'publish', 'posts_per_page' => 8, 'ignore_sticky_posts' => true );
+	return new WP_Query( wp_parse_args( $args, $defaults ) );
+}
+
