@@ -45,4 +45,49 @@
 		slider.addEventListener('focusout', restart);
 		if (autoplay) restart();
 	});
+
+	// Novel reading controls.
+	var readingContent = document.querySelector('[data-mn-reading-content]');
+	if (readingContent) {
+		var fontSize = 18;
+		var modes = ['light', 'sepia', 'dark'];
+		document.querySelectorAll('[data-mn-font]').forEach(function (button) {
+			button.addEventListener('click', function () {
+				fontSize = Math.min(28, Math.max(15, fontSize + (button.getAttribute('data-mn-font') === 'increase' ? 1 : -1)));
+				readingContent.style.fontSize = fontSize + 'px';
+			});
+		});
+		document.querySelectorAll('[data-mn-mode]').forEach(function (button) {
+			button.addEventListener('click', function () {
+				var mode = button.getAttribute('data-mn-mode');
+				modes.forEach(function (name) { readingContent.classList.remove('mn-reading-' + name); });
+				readingContent.classList.add('mn-reading-' + mode);
+				document.querySelectorAll('[data-mn-mode]').forEach(function (item) {
+					item.setAttribute('aria-pressed', item === button ? 'true' : 'false');
+				});
+			});
+		});
+		var focusButton = document.querySelector('[data-mn-focus]');
+		if (focusButton) focusButton.addEventListener('click', function () {
+			var active = document.body.classList.toggle('mn-focus-reading');
+			focusButton.setAttribute('aria-pressed', active ? 'true' : 'false');
+			focusButton.textContent = active ? 'Exit focus' : 'Focus reading';
+		});
+	}
+	var progressBar = document.querySelector('.mn-reading-progress-bar');
+	var article = document.querySelector('.mn-article');
+	function updateReadingProgress() {
+		if (!progressBar || !article) return;
+		var rect = article.getBoundingClientRect();
+		var total = article.offsetHeight - window.innerHeight;
+		var passed = Math.max(0, -rect.top);
+		var percent = total > 0 ? Math.min(100, (passed / total) * 100) : (rect.top < 0 ? 100 : 0);
+		progressBar.style.width = percent + '%';
+	}
+	if (progressBar && article) {
+		window.addEventListener('scroll', updateReadingProgress, { passive: true });
+		window.addEventListener('resize', updateReadingProgress);
+		updateReadingProgress();
+	}
+
 })();
