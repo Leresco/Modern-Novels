@@ -19,8 +19,8 @@ function modern_novels_setup() {
 add_action( 'after_setup_theme', 'modern_novels_setup' );
 
 function modern_novels_assets() {
-	wp_enqueue_style( 'modern-novels-style', get_stylesheet_uri(), array(), '1.3.0' );
-	wp_enqueue_script( 'modern-novels-navigation', get_template_directory_uri() . '/assets/js/navigation.js', array(), '1.3.0', true );
+	wp_enqueue_style( 'modern-novels-style', get_stylesheet_uri(), array(), '1.4.0' );
+	wp_enqueue_script( 'modern-novels-navigation', get_template_directory_uri() . '/assets/js/navigation.js', array(), '1.4.0', true );
 }
 add_action( 'wp_enqueue_scripts', 'modern_novels_assets' );
 
@@ -595,4 +595,30 @@ function modern_novels_novel_discovery_query( $args = array() ) {
 	$defaults = array( 'post_type' => 'mn_novel', 'post_status' => 'publish', 'posts_per_page' => 8, 'ignore_sticky_posts' => true );
 	return new WP_Query( wp_parse_args( $args, $defaults ) );
 }
+
+function modern_novels_reading_list_shortcode() {
+	if ( ! is_user_logged_in() ) {
+		return '<p class="mn-reading-list-login">' . wp_kses_post( sprintf( __( 'Please <a href="%s">sign in</a> to view your saved novels.', 'modern-novels' ), esc_url( wp_login_url( get_permalink() ) ) ) ) . '</p>';
+	}
+	$ids = get_user_meta( get_current_user_id(), '_mn_saved_novels', true );
+	$ids = is_array( $ids ) ? array_filter( array_map( 'absint', $ids ) ) : array();
+	if ( ! $ids ) { return '<p>' . esc_html__( 'Your reading list is empty. Save novels from their detail pages to find them here.', 'modern-novels' ) . '</p>'; }
+	$query = new WP_Query( array( 'post_type' => 'mn_novel', 'post_status' => 'publish', 'post__in' => $ids, 'orderby' => 'post__in', 'posts_per_page' => -1 ) );
+	ob_start();
+	if ( $query->have_posts() ) {
+		echo '<div class="mn-novel-grid">';
+		while ( $query->have_posts() ) {
+			$query->the_post();
+			echo '<article class="mn-novel-card"><a class="mn-novel-cover" href="' . esc_url( get_permalink() ) . '">';
+			if ( has_post_thumbnail() ) { the_post_thumbnail( 'medium', array( 'loading' => 'lazy' ) ); }
+			echo '</a><div class="mn-novel-card-body"><h2><a href="' . esc_url( get_permalink() ) . '">' . esc_html( get_the_title() ) . '</a></h2>';
+			echo wp_kses_post( modern_novels_reader_bookmark_button( get_the_ID() ) );
+			echo '</div></article>';
+		}
+		echo '</div>';
+	}
+	wp_reset_postdata();
+	return ob_get_clean();
+}
+add_shortcode( 'mn_reading_list', 'modern_novels_reading_list_shortcode' );
 
