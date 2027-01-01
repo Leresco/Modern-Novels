@@ -85,3 +85,19 @@ Tags: blog, news, entertainment, custom-logo, custom-menu, featured-images, righ
 /* Phase 13: personal reader library and chapter bookmarks. */
 .mn-reader-library{max-width:1000px;margin:28px auto}.mn-reader-library-head{padding:25px;background:var(--soft);border:1px solid var(--line);margin-bottom:20px}.mn-reader-library-head>div>span{font-size:10px;letter-spacing:1.5px;color:var(--accent);font-weight:900}.mn-reader-library-head h2{font-size:clamp(24px,3vw,34px);margin:5px 0}.mn-reader-library-head p{margin:0;color:var(--muted);font-size:13px}.mn-reader-section{padding:20px;margin:18px 0;border:1px solid var(--line);background:var(--paper)}.mn-reader-section h3{font-size:18px;margin:0 0 14px}.mn-continue-card{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:17px;background:var(--soft);border-left:4px solid var(--accent)}.mn-continue-card strong{font-size:15px}.mn-continue-card span{font-size:12px;color:var(--accent);font-weight:800}.mn-reader-list{list-style:none;margin:0;padding:0}.mn-reader-list li{display:flex;justify-content:space-between;gap:15px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.mn-reader-list li a{font-weight:700;color:var(--ink)}.mn-reader-list li a:hover{color:var(--accent)}.mn-reader-list li span{font-size:11px;color:var(--muted);text-align:right}.mn-chapter-bookmark{margin:15px 0 22px}.mn-chapter-bookmark button{padding:10px 14px;border:1px solid var(--accent);background:var(--soft);color:var(--accent);font:inherit;font-size:12px;font-weight:800;cursor:pointer}.mn-reader-signin,.mn-reader-gate{padding:14px;background:var(--soft);border:1px solid var(--line);font-size:13px}.mn-reader-signin a,.mn-reader-gate a{color:var(--accent);font-weight:800}
 @media(max-width:600px){.mn-reader-section{padding:14px}.mn-reader-library-head{padding:18px}.mn-reader-list li{align-items:flex-start;flex-direction:column;gap:4px}.mn-reader-list li span{text-align:left}.mn-continue-card{align-items:flex-start;flex-direction:column}}
+
+
+/* Phase 14: premium membership and access states. */
+.mn-premium-label,.mn-premium-gate>span{display:inline-block;background:var(--accent);color:#fff;padding:6px 10px;font-size:10px;font-weight:900;letter-spacing:1.3px;text-transform:uppercase}
+.mn-premium-gate{max-width:760px;margin:35px auto;padding:35px;text-align:center;background:var(--soft);border:1px solid var(--line);border-top:4px solid var(--accent)}
+.mn-premium-gate h2{font-size:clamp(23px,3vw,32px);margin:16px 0 8px;color:var(--ink)}
+.mn-premium-gate p{max-width:520px;margin:0 auto 20px;color:var(--muted)}
+.mn-premium-gate a,.mn-membership-admin button{display:inline-block;padding:12px 20px;background:var(--accent);color:#fff;font-weight:800;text-decoration:none;border:0;cursor:pointer}
+.mn-membership-panel,.mn-membership-admin{padding:24px;margin:20px 0;background:var(--soft);border:1px solid var(--line)}
+.mn-membership-panel strong{font-size:18px;color:var(--ink)}
+.mn-membership-panel p{margin:8px 0 0;color:var(--muted)}
+.mn-membership-panel.is-premium{border-left:4px solid #23834a}
+.mn-membership-admin form{display:grid;gap:10px;max-width:520px}
+.mn-membership-admin label{font-weight:800;margin-top:8px}
+.mn-membership-admin select{width:100%;padding:11px;border:1px solid var(--line);background:var(--paper);color:var(--ink)}
+.mn-membership-admin button{margin-top:10px;justify-self:start}
