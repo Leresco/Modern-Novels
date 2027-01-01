@@ -27,6 +27,7 @@ get_header();
 					<?php endwhile; ?>
 					</div>
 				<?php else : ?><p><?php esc_html_e( 'Your latest stories will appear here once you publish posts.', 'modern-novels' ); ?></p><?php endif; wp_reset_postdata(); ?>
+				<?php get_template_part( 'template-parts/discovery-sections' ); ?>
 				<?php
 				$categories = get_theme_mod( 'mn_show_categories', true ) ? get_categories( array( 'number' => 4, 'hide_empty' => true, 'orderby' => 'count', 'order' => 'DESC' ) ) : array();
 				if ( $categories ) :
