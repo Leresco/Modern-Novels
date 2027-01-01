@@ -961,6 +961,20 @@ function modern_novels_user_can_read_chapter( $chapter_id, $user_id = 0 ) {
 	return ! modern_novels_chapter_requires_membership( $chapter_id ) || modern_novels_user_has_premium_access( $user_id );
 }
 
+function modern_novels_protect_premium_chapter_rest( $response, $post, $request ) {
+	if ( ! modern_novels_chapter_requires_membership( $post->ID ) || modern_novels_user_can_read_chapter( $post->ID ) ) {
+		return $response;
+	}
+	if ( isset( $response->data['content'] ) ) {
+		$response->data['content'] = array( 'rendered' => '', 'protected' => true );
+	}
+	if ( isset( $response->data['excerpt'] ) ) {
+		$response->data['excerpt'] = array( 'rendered' => '', 'protected' => true );
+	}
+	return $response;
+}
+add_filter( 'rest_prepare_mn_chapter', 'modern_novels_protect_premium_chapter_rest', 10, 3 );
+
 function modern_novels_membership_status_shortcode() {
 	if ( ! is_user_logged_in() ) {
 		return '<div class="mn-membership-panel"><strong>' . esc_html__( 'Free reader account', 'modern-novels' ) . '</strong><p>' . esc_html__( 'Sign in to manage your reading account.', 'modern-novels' ) . '</p></div>';
