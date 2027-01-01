@@ -25,6 +25,14 @@ get_header();
 			</div>
 		</div>
 		<div class="mn-entry-content" data-mn-reading-content><?php the_content(); ?></div>
+
+		<?php if ( is_user_logged_in() ) : $saved_chapters = get_user_meta( get_current_user_id(), '_mn_bookmarked_chapters', true ); $saved_chapters = is_array( $saved_chapters ) ? array_map( 'absint', $saved_chapters ) : array(); $is_saved_chapter = in_array( get_the_ID(), $saved_chapters, true ); ?>
+		<form class="mn-chapter-bookmark" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<input type="hidden" name="action" value="mn_reader_bookmark_chapter"><input type="hidden" name="mn_chapter_id" value="<?php echo esc_attr( get_the_ID() ); ?>"><?php wp_nonce_field( 'mn_reader_bookmark_' . get_the_ID() ); ?>
+			<button type="submit"><?php echo esc_html( $is_saved_chapter ? __( 'Remove from saved chapters', 'modern-novels' ) : __( '☆ Save this chapter', 'modern-novels' ) ); ?></button>
+		</form>
+		<?php else : ?><p class="mn-reader-signin"><?php printf( esc_html__( '%1$sSign in%2$s to save this chapter and keep your reading history.', 'modern-novels' ), '<a href="' . esc_url( wp_login_url( get_permalink() ) ) . '">', '</a>' ); ?></p><?php endif; ?>
+
 		<?php
 		$chapter_ids = array();
 		if ( $novel_id ) {
