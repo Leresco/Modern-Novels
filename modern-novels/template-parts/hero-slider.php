@@ -6,14 +6,14 @@
  */
 $mn_hero = new WP_Query( array(
 	'post_type'           => 'post',
-	'posts_per_page'      => 5,
+	'posts_per_page'      => absint( get_theme_mod( 'mn_hero_slides', 5 ) ),
 	'ignore_sticky_posts' => true,
 	'meta_query'          => array( array( 'key' => '_thumbnail_id', 'compare' => 'EXISTS' ) ),
 ) );
 if ( $mn_hero->have_posts() ) :
 ?>
 <section class="mn-hero mn-container" aria-label="<?php esc_attr_e( 'Featured stories', 'modern-novels' ); ?>">
-	<div class="mn-slider" data-mn-slider>
+	<div class="mn-slider" data-mn-slider data-mn-autoplay="<?php echo get_theme_mod( 'mn_hero_autoplay', true ) ? 'true' : 'false'; ?>" data-mn-interval="<?php echo esc_attr( absint( get_theme_mod( 'mn_hero_interval', 6 ) ) * 1000 ); ?>">
 		<div class="mn-slides">
 			<?php $mn_index = 0; while ( $mn_hero->have_posts() ) : $mn_hero->the_post(); ?>
 				<article class="mn-slide<?php echo 0 === $mn_index ? ' is-active' : ''; ?>" data-mn-slide aria-hidden="<?php echo 0 === $mn_index ? 'false' : 'true'; ?>">
