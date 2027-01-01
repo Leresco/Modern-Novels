@@ -1,5 +1,13 @@
 (function () {
 	'use strict';
+	document.querySelectorAll('.mn-ticker-track').forEach(function (track) {
+		var original = track.innerHTML;
+		if (original && !track.getAttribute('data-mn-duplicated')) {
+			track.innerHTML = original + original;
+			track.setAttribute('data-mn-duplicated', 'true');
+		}
+	});
+
 	var menuButton = document.querySelector('.mn-mobile-toggle');
 	var menu = document.querySelector('#mn-primary-menu');
 	if (menuButton && menu) {
