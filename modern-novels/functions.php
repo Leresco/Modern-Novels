@@ -930,3 +930,78 @@ function modern_novels_admin_dashboard_shortcode() {
 	return ob_get_clean();
 }
 add_shortcode( 'mn_admin_dashboard', 'modern_novels_admin_dashboard_shortcode' );
+
+
+/* Phase 13: personal reading history, chapter bookmarks and reader updates. */
+function modern_novels_track_chapter_reading() {
+	if ( ! is_singular( 'mn_chapter' ) || ! is_user_logged_in() || is_preview() ) { return; }
+	$chapter_id = get_queried_object_id();
+	if ( ! $chapter_id || 'publish' !== get_post_status( $chapter_id ) ) { return; }
+	$user_id = get_current_user_id();
+	$history = get_user_meta( $user_id, '_mn_reading_history', true );
+	$history = is_array( $history ) ? array_values( array_filter( array_map( 'absint', $history ) ) ) : array();
+	$history = array_values( array_diff( $history, array( $chapter_id ) ) );
+	array_unshift( $history, $chapter_id );
+	update_user_meta( $user_id, '_mn_reading_history', array_slice( $history, 0, 20 ) );
+	update_user_meta( $user_id, '_mn_last_read_chapter', $chapter_id );
+}
+add_action( 'template_redirect', 'modern_novels_track_chapter_reading', 20 );
+
+function modern_novels_reader_chapter_bookmark_action() {
+	if ( ! is_user_logged_in() ) { auth_redirect(); }
+	$chapter_id = isset( $_POST['mn_chapter_id'] ) ? absint( $_POST['mn_chapter_id'] ) : 0;
+	check_admin_referer( 'mn_reader_bookmark_' . $chapter_id );
+	$chapter = get_post( $chapter_id );
+	if ( ! $chapter || 'mn_chapter' !== $chapter->post_type || 'publish' !== $chapter->post_status ) {
+		wp_die( esc_html__( 'This chapter cannot be bookmarked.', 'modern-novels' ), 404 );
+	}
+	$user_id = get_current_user_id();
+	$bookmarks = get_user_meta( $user_id, '_mn_bookmarked_chapters', true );
+	$bookmarks = is_array( $bookmarks ) ? array_values( array_filter( array_map( 'absint', $bookmarks ) ) ) : array();
+	if ( in_array( $chapter_id, $bookmarks, true ) ) {
+		$bookmarks = array_values( array_diff( $bookmarks, array( $chapter_id ) ) );
+	} else {
+		array_unshift( $bookmarks, $chapter_id );
+		$bookmarks = array_slice( array_values( array_unique( $bookmarks ) ), 0, 100 );
+	}
+	update_user_meta( $user_id, '_mn_bookmarked_chapters', $bookmarks );
+	$redirect = wp_get_referer() ? wp_get_referer() : get_permalink( $chapter_id );
+	wp_safe_redirect( $redirect );
+	exit;
+}
+add_action( 'admin_post_mn_reader_bookmark_chapter', 'modern_novels_reader_chapter_bookmark_action' );
+
+function modern_novels_reader_library_shortcode() {
+	if ( ! is_user_logged_in() ) {
+		return '<div class="mn-reader-gate"><p>' . esc_html__( 'Sign in to see your reading history, saved chapters and updates.', 'modern-novels' ) . '</p><a href="' . esc_url( wp_login_url( get_permalink() ) ) . '">' . esc_html__( 'Sign in', 'modern-novels' ) . '</a></div>';
+	}
+	$user_id = get_current_user_id();
+	$history = get_user_meta( $user_id, '_mn_reading_history', true );
+	$history = is_array( $history ) ? array_slice( array_values( array_filter( array_map( 'absint', $history ) ) ), 0, 20 ) : array();
+	$bookmarks = get_user_meta( $user_id, '_mn_bookmarked_chapters', true );
+	$bookmarks = is_array( $bookmarks ) ? array_slice( array_values( array_filter( array_map( 'absint', $bookmarks ) ) ), 0, 100 ) : array();
+	$last_id = absint( get_user_meta( $user_id, '_mn_last_read_chapter', true ) );
+	$last = $last_id ? get_post( $last_id ) : null;
+	$valid_last = $last && 'mn_chapter' === $last->post_type && 'publish' === $last->post_status;
+	$history_posts = $history ? get_posts( array( 'post_type' => 'mn_chapter', 'post_status' => 'publish', 'post__in' => $history, 'orderby' => 'post__in', 'posts_per_page' => 20 ) ) : array();
+	$bookmark_posts = $bookmarks ? get_posts( array( 'post_type' => 'mn_chapter', 'post_status' => 'publish', 'post__in' => $bookmarks, 'orderby' => 'post__in', 'posts_per_page' => 100 ) ) : array();
+	$novel_ids = array();
+	foreach ( $bookmark_posts as $saved ) {
+		$parent = absint( get_post_meta( $saved->ID, '_mn_chapter_novel', true ) );
+		if ( $parent ) { $novel_ids[] = $parent; }
+	}
+	$novel_ids = array_values( array_unique( $novel_ids ) );
+	$updates = $novel_ids ? get_posts( array( 'post_type' => 'mn_chapter', 'post_status' => 'publish', 'posts_per_page' => 8, 'orderby' => 'date', 'order' => 'DESC', 'meta_query' => array( array( 'key' => '_mn_chapter_novel', 'value' => $novel_ids, 'compare' => 'IN' ) ) ) ) : array();
+	ob_start();
+	?>
+	<div class="mn-reader-library">
+		<header class="mn-reader-library-head"><div><span><?php esc_html_e( 'YOUR READING SPACE', 'modern-novels' ); ?></span><h2><?php esc_html_e( 'My Reading Library', 'modern-novels' ); ?></h2><p><?php esc_html_e( 'Pick up where you stopped, revisit chapters and follow updates.', 'modern-novels' ); ?></p></div></header>
+		<section class="mn-reader-section mn-continue-reading"><h3><?php esc_html_e( 'Continue reading', 'modern-novels' ); ?></h3><?php if ( $valid_last ) : ?><a class="mn-continue-card" href="<?php echo esc_url( get_permalink( $last_id ) ); ?>"><strong><?php echo esc_html( get_the_title( $last_id ) ); ?></strong><span><?php esc_html_e( 'Continue your last chapter', 'modern-novels' ); ?> →</span></a><?php else : ?><p><?php esc_html_e( 'Your reading progress will appear here after you open a chapter while signed in.', 'modern-novels' ); ?></p><?php endif; ?></section>
+		<section class="mn-reader-section"><h3><?php esc_html_e( 'Recently read', 'modern-novels' ); ?></h3><?php if ( $history_posts ) : ?><ul class="mn-reader-list"><?php foreach ( $history_posts as $item ) : ?><li><a href="<?php echo esc_url( get_permalink( $item ) ); ?>"><?php echo esc_html( get_the_title( $item ) ); ?></a><span><?php echo esc_html( get_the_date( '', $item ) ); ?></span></li><?php endforeach; ?></ul><?php else : ?><p><?php esc_html_e( 'No reading history yet.', 'modern-novels' ); ?></p><?php endif; ?></section>
+		<section class="mn-reader-section"><h3><?php esc_html_e( 'Saved chapters', 'modern-novels' ); ?></h3><?php if ( $bookmark_posts ) : ?><ul class="mn-reader-list"><?php foreach ( $bookmark_posts as $item ) : ?><li><a href="<?php echo esc_url( get_permalink( $item ) ); ?>"><?php echo esc_html( get_the_title( $item ) ); ?></a><span><?php echo esc_html( get_the_date( '', $item ) ); ?></span></li><?php endforeach; ?></ul><?php else : ?><p><?php esc_html_e( 'Bookmark chapters while reading to save them here.', 'modern-novels' ); ?></p><?php endif; ?></section>
+		<section class="mn-reader-section"><h3><?php esc_html_e( 'Updates from saved novels', 'modern-novels' ); ?></h3><?php if ( $updates ) : ?><ul class="mn-reader-list"><?php foreach ( $updates as $item ) : $parent_id = absint( get_post_meta( $item->ID, '_mn_chapter_novel', true ) ); ?><li><a href="<?php echo esc_url( get_permalink( $item ) ); ?>"><?php echo esc_html( get_the_title( $item ) ); ?></a><span><?php echo esc_html( $parent_id ? get_the_title( $parent_id ) : '' ); ?> · <?php echo esc_html( get_the_date( '', $item ) ); ?></span></li><?php endforeach; ?></ul><?php else : ?><p><?php esc_html_e( 'Bookmark a chapter to see recent updates from that novel here.', 'modern-novels' ); ?></p><?php endif; ?></section>
+	</div>
+	<?php
+	return ob_get_clean();
+}
+add_shortcode( 'mn_reader_library', 'modern_novels_reader_library_shortcode' );
