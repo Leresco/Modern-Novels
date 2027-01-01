@@ -854,3 +854,79 @@ function modern_novels_author_registration_shortcode() {
 	return ob_get_clean();
 }
 add_shortcode( 'mn_author_register', 'modern_novels_author_registration_shortcode' );
+
+
+/* Phase 12: administrator control centre and submission moderation. */
+function modern_novels_admin_dashboard_action() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_die( esc_html__( 'You do not have permission to perform this action.', 'modern-novels' ), 403 );
+	}
+	$action = isset( $_POST['mn_admin_action'] ) ? sanitize_key( wp_unslash( $_POST['mn_admin_action'] ) ) : '';
+	$redirect = wp_get_referer() ? wp_get_referer() : admin_url();
+	if ( 'moderate_submission' === $action ) {
+		$post_id = isset( $_POST['mn_post_id'] ) ? absint( $_POST['mn_post_id'] ) : 0;
+		check_admin_referer( 'mn_admin_moderate_' . $post_id );
+		$post = get_post( $post_id );
+		if ( ! $post || ! in_array( $post->post_type, array( 'mn_novel', 'mn_chapter' ), true ) || 'pending' !== $post->post_status || ! current_user_can( 'edit_post', $post_id ) ) {
+			wp_die( esc_html__( 'This submission cannot be moderated.', 'modern-novels' ), 403 );
+		}
+		$decision = isset( $_POST['mn_decision'] ) ? sanitize_key( wp_unslash( $_POST['mn_decision'] ) ) : '';
+		if ( 'approve' === $decision ) {
+			wp_update_post( array( 'ID' => $post_id, 'post_status' => 'publish' ) );
+		} elseif ( 'reject' === $decision ) {
+			wp_update_post( array( 'ID' => $post_id, 'post_status' => 'draft' ) );
+		}
+	} elseif ( 'change_author_role' === $action ) {
+		$user_id = isset( $_POST['mn_user_id'] ) ? absint( $_POST['mn_user_id'] ) : 0;
+		check_admin_referer( 'mn_admin_author_' . $user_id );
+		$user = get_userdata( $user_id );
+		$role = isset( $_POST['mn_author_role'] ) ? sanitize_key( wp_unslash( $_POST['mn_author_role'] ) ) : '';
+		if ( $user && $user_id !== get_current_user_id() && in_array( $role, array( 'mn_novel_author', 'subscriber' ), true ) && current_user_can( 'edit_user', $user_id ) ) {
+			$user->set_role( $role );
+		}
+	}
+	wp_safe_redirect( add_query_arg( 'mn_admin_updated', '1', $redirect ) );
+	exit;
+}
+add_action( 'admin_post_mn_admin_dashboard', 'modern_novels_admin_dashboard_action' );
+
+function modern_novels_admin_dashboard_shortcode() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		return '<div class="mn-admin-gate"><p>' . esc_html__( 'This control centre is available to site administrators only.', 'modern-novels' ) . '</p></div>';
+	}
+	$pending = get_posts( array( 'post_type' => array( 'mn_novel', 'mn_chapter' ), 'post_status' => 'pending', 'posts_per_page' => 30, 'orderby' => 'date', 'order' => 'ASC' ) );
+	$novels = wp_count_posts( 'mn_novel' );
+	$chapters = wp_count_posts( 'mn_chapter' );
+	$users = count_users();
+	$authors = count( get_users( array( 'role' => 'mn_novel_author', 'fields' => 'ID' ) ) );
+	$published_novels = isset( $novels->publish ) ? (int) $novels->publish : 0;
+	$published_chapters = isset( $chapters->publish ) ? (int) $chapters->publish : 0;
+	$pending_novels = isset( $novels->pending ) ? (int) $novels->pending : 0;
+	$pending_chapters = isset( $chapters->pending ) ? (int) $chapters->pending : 0;
+	$author_list = get_users( array( 'role__in' => array( 'mn_novel_author', 'subscriber' ), 'number' => 20, 'orderby' => 'registered', 'order' => 'DESC' ) );
+	ob_start();
+	?>
+	<div class="mn-admin-dashboard">
+		<header class="mn-admin-dashboard-head"><div><span class="mn-admin-eyebrow"><?php esc_html_e( 'MODERN NOVELS', 'modern-novels' ); ?></span><h2><?php esc_html_e( 'Admin Control Centre', 'modern-novels' ); ?></h2><p><?php esc_html_e( 'Manage submissions, authors and your reading community.', 'modern-novels' ); ?></p></div><a href="<?php echo esc_url( admin_url() ); ?>"><?php esc_html_e( 'WordPress Admin', 'modern-novels' ); ?></a></header>
+		<?php if ( isset( $_GET['mn_admin_updated'] ) ) : ?><p class="mn-admin-notice"><?php esc_html_e( 'Your moderation or account update has been processed.', 'modern-novels' ); ?></p><?php endif; ?>
+		<section class="mn-admin-stats" aria-label="<?php esc_attr_e( 'Publishing statistics', 'modern-novels' ); ?>">
+			<div><strong><?php echo esc_html( number_format_i18n( $published_novels ) ); ?></strong><span><?php esc_html_e( 'Published novels', 'modern-novels' ); ?></span></div>
+			<div><strong><?php echo esc_html( number_format_i18n( $published_chapters ) ); ?></strong><span><?php esc_html_e( 'Published chapters', 'modern-novels' ); ?></span></div>
+			<div><strong><?php echo esc_html( number_format_i18n( $pending_novels + $pending_chapters ) ); ?></strong><span><?php esc_html_e( 'Pending submissions', 'modern-novels' ); ?></span></div>
+			<div><strong><?php echo esc_html( number_format_i18n( $authors ) ); ?></strong><span><?php esc_html_e( 'Novel authors', 'modern-novels' ); ?></span></div>
+			<div><strong><?php echo esc_html( number_format_i18n( isset( $users['total_users'] ) ? $users['total_users'] : 0 ) ); ?></strong><span><?php esc_html_e( 'Registered users', 'modern-novels' ); ?></span></div>
+		</section>
+		<section class="mn-admin-panel"><div class="mn-admin-section-heading"><h3><?php esc_html_e( 'Submission approval queue', 'modern-novels' ); ?></h3><span><?php echo esc_html( number_format_i18n( count( $pending ) ) ); ?> <?php esc_html_e( 'shown', 'modern-novels' ); ?></span></div>
+			<?php if ( $pending ) : ?><div class="mn-admin-table-wrap"><table class="mn-admin-table"><thead><tr><th><?php esc_html_e( 'Submission', 'modern-novels' ); ?></th><th><?php esc_html_e( 'Type', 'modern-novels' ); ?></th><th><?php esc_html_e( 'Author', 'modern-novels' ); ?></th><th><?php esc_html_e( 'Submitted', 'modern-novels' ); ?></th><th><?php esc_html_e( 'Decision', 'modern-novels' ); ?></th></tr></thead><tbody>
+			<?php foreach ( $pending as $item ) : $owner = get_userdata( $item->post_author ); ?><tr><td><strong><?php echo esc_html( get_the_title( $item ) ); ?></strong><small><a href="<?php echo esc_url( get_edit_post_link( $item->ID ) ); ?>"><?php esc_html_e( 'Review in editor', 'modern-novels' ); ?></a></small></td><td><?php echo esc_html( 'mn_novel' === $item->post_type ? __( 'Novel', 'modern-novels' ) : __( 'Chapter', 'modern-novels' ) ); ?></td><td><?php echo esc_html( $owner ? $owner->display_name : __( 'Unknown', 'modern-novels' ) ); ?></td><td><?php echo esc_html( get_the_date( get_option( 'date_format' ), $item ) ); ?></td><td><form class="mn-admin-decision" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"><input type="hidden" name="action" value="mn_admin_dashboard"><input type="hidden" name="mn_admin_action" value="moderate_submission"><input type="hidden" name="mn_post_id" value="<?php echo esc_attr( $item->ID ); ?>"><?php wp_nonce_field( 'mn_admin_moderate_' . $item->ID ); ?><button name="mn_decision" value="approve" type="submit"><?php esc_html_e( 'Approve', 'modern-novels' ); ?></button><button class="mn-admin-reject" name="mn_decision" value="reject" type="submit"><?php esc_html_e( 'Reject to draft', 'modern-novels' ); ?></button></form></td></tr><?php endforeach; ?>
+			</tbody></table></div><?php else : ?><p><?php esc_html_e( 'There are no pending novel or chapter submissions.', 'modern-novels' ); ?></p><?php endif; ?>
+		</section>
+		<section class="mn-admin-panel"><div class="mn-admin-section-heading"><h3><?php esc_html_e( 'Author and reader accounts', 'modern-novels' ); ?></h3><a href="<?php echo esc_url( admin_url( 'users.php' ) ); ?>"><?php esc_html_e( 'Open full user management', 'modern-novels' ); ?></a></div>
+			<?php if ( $author_list ) : ?><div class="mn-admin-table-wrap"><table class="mn-admin-table"><thead><tr><th><?php esc_html_e( 'Account', 'modern-novels' ); ?></th><th><?php esc_html_e( 'Email', 'modern-novels' ); ?></th><th><?php esc_html_e( 'Access', 'modern-novels' ); ?></th><th><?php esc_html_e( 'Update role', 'modern-novels' ); ?></th></tr></thead><tbody><?php foreach ( $author_list as $account ) : $is_author = in_array( 'mn_novel_author', (array) $account->roles, true ); ?><tr><td><?php echo esc_html( $account->display_name ); ?></td><td><?php echo esc_html( $account->user_email ); ?></td><td><?php echo esc_html( $is_author ? __( 'Novel Author', 'modern-novels' ) : __( 'Reader', 'modern-novels' ) ); ?></td><td><?php if ( get_current_user_id() !== $account->ID && current_user_can( 'edit_user', $account->ID ) ) : ?><form class="mn-admin-role" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"><input type="hidden" name="action" value="mn_admin_dashboard"><input type="hidden" name="mn_admin_action" value="change_author_role"><input type="hidden" name="mn_user_id" value="<?php echo esc_attr( $account->ID ); ?>"><?php wp_nonce_field( 'mn_admin_author_' . $account->ID ); ?><select name="mn_author_role" aria-label="<?php esc_attr_e( 'Account role', 'modern-novels' ); ?>"><option value="mn_novel_author" <?php selected( $is_author ); ?>><?php esc_html_e( 'Novel Author', 'modern-novels' ); ?></option><option value="subscriber" <?php selected( ! $is_author ); ?>><?php esc_html_e( 'Reader', 'modern-novels' ); ?></option></select><button type="submit"><?php esc_html_e( 'Save', 'modern-novels' ); ?></button></form><?php else : ?><span>—</span><?php endif; ?></td></tr><?php endforeach; ?></tbody></table></div><?php else : ?><p><?php esc_html_e( 'No author or reader accounts found.', 'modern-novels' ); ?></p><?php endif; ?>
+		</section>
+		<section class="mn-admin-quick-links"><a href="<?php echo esc_url( admin_url( 'edit-comments.php?comment_status=moderated' ) ); ?>"><strong><?php esc_html_e( 'Moderate reader reviews', 'modern-novels' ); ?></strong><span><?php esc_html_e( 'Review, approve or remove comments.', 'modern-novels' ); ?></span></a><a href="<?php echo esc_url( admin_url( 'edit.php?post_type=mn_novel' ) ); ?>"><strong><?php esc_html_e( 'Manage novels', 'modern-novels' ); ?></strong><span><?php esc_html_e( 'Open the complete novel library.', 'modern-novels' ); ?></span></a><a href="<?php echo esc_url( admin_url( 'edit.php?post_type=mn_chapter' ) ); ?>"><strong><?php esc_html_e( 'Manage chapters', 'modern-novels' ); ?></strong><span><?php esc_html_e( 'Edit and organise all chapters.', 'modern-novels' ); ?></span></a><a href="<?php echo esc_url( admin_url( 'users.php' ) ); ?>"><strong><?php esc_html_e( 'All users', 'modern-novels' ); ?></strong><span><?php esc_html_e( 'Manage every registered account.', 'modern-novels' ); ?></span></a></section>
+	</div>
+	<?php
+	return ob_get_clean();
+}
+add_shortcode( 'mn_admin_dashboard', 'modern_novels_admin_dashboard_shortcode' );
