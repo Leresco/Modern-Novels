@@ -3,7 +3,7 @@ get_header();
 ?>
 <main class="mn-main mn-container">
 <?php while ( have_posts() ) : the_post(); ?>
-<div class="mn-layout">
+<div class="<?php echo esc_attr( modern_novels_layout_class() ); ?>">
 <div>
 <nav class="mn-breadcrumbs" aria-label="<?php esc_attr_e( 'Breadcrumbs', 'modern-novels' ); ?>"><a href="<?php echo esc_url( home_url( '/' ) ); ?>"><?php esc_html_e( 'Home', 'modern-novels' ); ?></a> / <?php the_category( ', ' ); ?></nav>
 <article id="post-<?php the_ID(); ?>" <?php post_class( 'mn-article' ); ?>>
@@ -27,7 +27,7 @@ if ( $related->have_posts() ) : ?>
 </div></section><?php endif; wp_reset_postdata(); endif; ?>
 <?php if ( comments_open() || get_comments_number() ) : ?><section class="mn-comments"><?php comments_template(); ?></section><?php endif; ?>
 </article>
-</div><?php get_sidebar(); ?>
+</div><?php if ( modern_novels_sidebar_enabled() ) { get_sidebar(); } ?>
 </div>
 <?php endwhile; ?>
 </main>
