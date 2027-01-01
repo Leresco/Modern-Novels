@@ -16,6 +16,8 @@
 		var current = 0;
 		var timer;
 		if (slides.length < 2) return;
+		var autoplay = slider.getAttribute('data-mn-autoplay') !== 'false';
+		var interval = Math.max(3000, parseInt(slider.getAttribute('data-mn-interval'), 10) || 6000);
 		function show(index) {
 			current = (index + slides.length) % slides.length;
 			slides.forEach(function (slide, i) {
@@ -30,7 +32,7 @@
 		}
 		function restart() {
 			window.clearInterval(timer);
-			timer = window.setInterval(function () { show(current + 1); }, 6000);
+			if (autoplay) timer = window.setInterval(function () { show(current + 1); }, interval);
 		}
 		var prev = slider.querySelector('.mn-slider-prev');
 		var next = slider.querySelector('.mn-slider-next');
@@ -41,6 +43,6 @@
 		slider.addEventListener('mouseleave', restart);
 		slider.addEventListener('focusin', function () { window.clearInterval(timer); });
 		slider.addEventListener('focusout', restart);
-		restart();
+		if (autoplay) restart();
 	});
 })();
