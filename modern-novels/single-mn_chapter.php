@@ -24,6 +24,7 @@ get_header();
 				<button type="button" class="mn-focus-toggle" data-mn-focus aria-pressed="false"><?php esc_html_e( 'Focus reading', 'modern-novels' ); ?></button>
 			</div>
 		</div>
+		<?php if ( modern_novels_user_can_read_chapter( get_the_ID() ) ) : ?>
 		<div class="mn-entry-content" data-mn-reading-content><?php the_content(); ?></div>
 
 		<?php if ( is_user_logged_in() ) : $saved_chapters = get_user_meta( get_current_user_id(), '_mn_bookmarked_chapters', true ); $saved_chapters = is_array( $saved_chapters ) ? array_map( 'absint', $saved_chapters ) : array(); $is_saved_chapter = in_array( get_the_ID(), $saved_chapters, true ); ?>
@@ -49,6 +50,9 @@ get_header();
 			<div><?php if ( $novel_id ) : ?><a href="<?php echo esc_url( get_permalink( $novel_id ) ); ?>"><?php esc_html_e( 'All chapters', 'modern-novels' ); ?></a><?php endif; ?></div>
 			<div><?php if ( $next_id ) : ?><a href="<?php echo esc_url( get_permalink( $next_id ) ); ?>"><?php esc_html_e( 'Next chapter', 'modern-novels' ); ?> →</a><?php endif; ?></div>
 		</nav>
+		<?php else : ?>
+		<div class="mn-premium-gate"><span><?php esc_html_e( 'PREMIUM CHAPTER', 'modern-novels' ); ?></span><h2><?php esc_html_e( 'Continue reading with Premium', 'modern-novels' ); ?></h2><p><?php esc_html_e( 'This chapter is part of a premium novel. Sign in with an active membership to unlock the full story.', 'modern-novels' ); ?></p><?php if ( is_user_logged_in() ) : ?><a href="<?php echo esc_url( home_url( '/membership/' ) ); ?>"><?php esc_html_e( 'Membership information', 'modern-novels' ); ?></a><?php else : ?><a href="<?php echo esc_url( wp_login_url( get_permalink() ) ); ?>"><?php esc_html_e( 'Sign in to continue', 'modern-novels' ); ?></a><?php endif; ?></div>
+		<?php endif; ?>
 	</article>
 <?php endwhile; ?>
 </main>
