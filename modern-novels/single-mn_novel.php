@@ -9,6 +9,7 @@ get_header();
 			<div class="mn-novel-detail-cover"><?php if ( has_post_thumbnail() ) { the_post_thumbnail( 'large' ); } ?></div>
 			<div>
 				<?php $status = get_post_meta( get_the_ID(), '_mn_novel_status', true ); $author = get_post_meta( get_the_ID(), '_mn_novel_author', true ); ?>
+				<?php if ( 'premium' === get_post_meta( get_the_ID(), '_mn_novel_access', true ) ) : ?><span class="mn-premium-label"><?php esc_html_e( 'Premium novel', 'modern-novels' ); ?></span><?php endif; ?>
 				<span class="mn-novel-status"><?php echo esc_html( 'completed' === $status ? __( 'Completed', 'modern-novels' ) : __( 'Ongoing', 'modern-novels' ) ); ?></span>
 				<h1><?php the_title(); ?></h1>
 				<?php if ( $author ) : ?><p class="mn-novel-author"><?php echo esc_html( sprintf( __( 'Written by %s', 'modern-novels' ), $author ) ); ?></p><?php endif; ?>
