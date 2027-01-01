@@ -521,6 +521,5 @@ function modern_novels_chapters_for_novel( $novel_id, $limit = -1 ) {
 		'meta_key' => '_mn_chapter_number',
 		'orderby' => array( 'meta_value_num' => 'ASC', 'date' => 'ASC' ),
 		'meta_query' => array( array( 'key' => '_mn_chapter_novel', 'value' => absint( $novel_id ), 'compare' => '=' ) ),
-		'no_found_rows' => true,
 	) );
 }
