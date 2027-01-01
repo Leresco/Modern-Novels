@@ -1087,11 +1087,36 @@ function modern_novels_paystack_callback_action() {
 add_action( 'admin_post_mn_paystack_callback', 'modern_novels_paystack_callback_action' );
 add_action( 'admin_post_nopriv_mn_paystack_callback', 'modern_novels_paystack_callback_action' );
 
+function modern_novels_paystack_webhook_signature_is_valid( $payload ) {
+	$modern_secret = defined( 'MN_PAYSTACK_WEBHOOK_SECRET' ) ? MN_PAYSTACK_WEBHOOK_SECRET : '';
+	$modern_header = isset( $_SERVER['HTTP_PAYSTACK_SIGNATURE'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_PAYSTACK_SIGNATURE'] ) ) : '';
+	if ( $modern_header && $modern_secret ) {
+		$timestamp = 0;
+		$signatures = array();
+		foreach ( explode( ',', $modern_header ) as $part ) {
+			$pair = explode( '=', trim( $part ), 2 );
+			if ( 2 !== count( $pair ) ) { continue; }
+			if ( 't' === $pair[0] ) { $timestamp = absint( $pair[1] ); }
+			if ( 'v1' === $pair[0] ) {
+				$signature_parts = explode( ':', $pair[1], 2 );
+				if ( 2 === count( $signature_parts ) ) { $signatures[] = strtolower( $signature_parts[1] ); }
+			}
+		}
+		if ( ! $timestamp || abs( time() - $timestamp ) > 300 ) { return false; }
+		$expected = hash_hmac( 'sha512', $timestamp . '.' . $payload, $modern_secret );
+		foreach ( $signatures as $signature ) {
+			if ( preg_match( '/^[a-f0-9]{128}$/', $signature ) && hash_equals( $expected, $signature ) ) { return true; }
+		}
+		return false;
+	}
+	$legacy_secret = modern_novels_paystack_secret_key();
+	$legacy_signature = isset( $_SERVER['HTTP_X_PAYSTACK_SIGNATURE'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_PAYSTACK_SIGNATURE'] ) ) : '';
+	return $legacy_secret && $legacy_signature && preg_match( '/^[a-f0-9]{128}$/i', $legacy_signature ) && hash_equals( hash_hmac( 'sha512', $payload, $legacy_secret ), strtolower( $legacy_signature ) );
+}
+
 function modern_novels_paystack_webhook_action() {
-	$secret = modern_novels_paystack_secret_key();
-	$signature = isset( $_SERVER['HTTP_X_PAYSTACK_SIGNATURE'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_PAYSTACK_SIGNATURE'] ) ) : '';
 	$payload = file_get_contents( 'php://input' );
-	if ( ! $secret || ! $signature || ! hash_equals( hash_hmac( 'sha512', $payload, $secret ), $signature ) ) { status_header( 401 ); exit; }
+	if ( ! modern_novels_paystack_webhook_signature_is_valid( $payload ) ) { status_header( 401 ); exit; }
 	$event = json_decode( $payload, true );
 	if ( isset( $event['event'], $event['data']['reference'] ) && 'charge.success' === $event['event'] ) {
 		modern_novels_paystack_verify_reference( $event['data']['reference'] );
