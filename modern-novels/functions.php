@@ -462,6 +462,7 @@ function modern_novels_render_novel_meta_box( $post ) {
 	wp_nonce_field( 'mn_save_novel_details', 'mn_novel_nonce' );
 	$author = get_post_meta( $post->ID, '_mn_novel_author', true );
 	$status = get_post_meta( $post->ID, '_mn_novel_status', true );
+	$access = get_post_meta( $post->ID, '_mn_novel_access', true );
 	?>
 	<p><label for="mn_novel_author"><strong><?php esc_html_e( 'Novel author / pen name', 'modern-novels' ); ?></strong></label><br />
 	<input class="widefat" type="text" id="mn_novel_author" name="mn_novel_author" value="<?php echo esc_attr( $author ); ?>" /></p>
@@ -470,6 +471,7 @@ function modern_novels_render_novel_meta_box( $post ) {
 		<option value="ongoing" <?php selected( $status, 'ongoing' ); ?>><?php esc_html_e( 'Ongoing', 'modern-novels' ); ?></option>
 		<option value="completed" <?php selected( $status, 'completed' ); ?>><?php esc_html_e( 'Completed', 'modern-novels' ); ?></option>
 	</select></p>
+	<p><label for="mn_novel_access"><strong><?php esc_html_e( 'Novel access', 'modern-novels' ); ?></strong></label><br /><select class="widefat" id="mn_novel_access" name="mn_novel_access"><option value="free" <?php selected( $access, 'free' ); ?>><?php esc_html_e( 'Free', 'modern-novels' ); ?></option><option value="premium" <?php selected( $access, 'premium' ); ?>><?php esc_html_e( 'Premium membership required', 'modern-novels' ); ?></option></select></p>
 	<p class="description"><?php esc_html_e( 'Set a featured image to use as the novel cover. Add chapters separately from the Chapters menu.', 'modern-novels' ); ?></p>
 	<?php
 }
@@ -478,6 +480,7 @@ function modern_novels_render_chapter_meta_box( $post ) {
 	wp_nonce_field( 'mn_save_chapter_details', 'mn_chapter_nonce' );
 	$novel_id = absint( get_post_meta( $post->ID, '_mn_chapter_novel', true ) );
 	$number = absint( get_post_meta( $post->ID, '_mn_chapter_number', true ) );
+	$premium = get_post_meta( $post->ID, '_mn_chapter_premium', true );
 	$novels = get_posts( array( 'post_type' => 'mn_novel', 'post_status' => array( 'publish', 'draft', 'private' ), 'numberposts' => -1, 'orderby' => 'title', 'order' => 'ASC' ) );
 	?>
 	<p><label for="mn_chapter_novel"><strong><?php esc_html_e( 'Belongs to novel', 'modern-novels' ); ?></strong></label>
@@ -487,6 +490,7 @@ function modern_novels_render_chapter_meta_box( $post ) {
 	</select></p>
 	<p><label for="mn_chapter_number"><strong><?php esc_html_e( 'Chapter number', 'modern-novels' ); ?></strong></label>
 	<input class="widefat" type="number" min="1" step="1" id="mn_chapter_number" name="mn_chapter_number" value="<?php echo esc_attr( $number ? $number : 1 ); ?>" /></p>
+	<p><label><input type="checkbox" name="mn_chapter_premium" value="1" <?php checked( $premium, '1' ); ?> /> <?php esc_html_e( 'Premium chapter (members only)', 'modern-novels' ); ?></label></p>
 	<?php
 }
 
@@ -497,6 +501,8 @@ function modern_novels_save_content_meta( $post_id ) {
 		update_post_meta( $post_id, '_mn_novel_author', isset( $_POST['mn_novel_author'] ) ? sanitize_text_field( wp_unslash( $_POST['mn_novel_author'] ) ) : '' );
 		$status = isset( $_POST['mn_novel_status'] ) ? sanitize_key( wp_unslash( $_POST['mn_novel_status'] ) ) : 'ongoing';
 		update_post_meta( $post_id, '_mn_novel_status', in_array( $status, array( 'ongoing', 'completed' ), true ) ? $status : 'ongoing' );
+		$access = isset( $_POST['mn_novel_access'] ) ? sanitize_key( wp_unslash( $_POST['mn_novel_access'] ) ) : 'free';
+		update_post_meta( $post_id, '_mn_novel_access', 'premium' === $access ? 'premium' : 'free' );
 	}
 	if ( isset( $_POST['mn_chapter_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['mn_chapter_nonce'] ) ), 'mn_save_chapter_details' ) && 'mn_chapter' === get_post_type( $post_id ) ) {
 		if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) { return; }
@@ -509,6 +515,7 @@ function modern_novels_save_content_meta( $post_id ) {
 		}
 		$number = isset( $_POST['mn_chapter_number'] ) ? max( 1, absint( $_POST['mn_chapter_number'] ) ) : 1;
 		update_post_meta( $post_id, '_mn_chapter_number', $number );
+		update_post_meta( $post_id, '_mn_chapter_premium', isset( $_POST['mn_chapter_premium'] ) ? '1' : '0' );
 	}
 }
 add_action( 'save_post', 'modern_novels_save_content_meta' );
@@ -933,8 +940,82 @@ add_shortcode( 'mn_admin_dashboard', 'modern_novels_admin_dashboard_shortcode' )
 
 
 /* Phase 13: personal reading history, chapter bookmarks and reader updates. */
+/* Phase 14: premium membership and chapter access foundation. */
+function modern_novels_user_has_premium_access( $user_id = 0 ) {
+	$user_id = $user_id ? absint( $user_id ) : get_current_user_id();
+	if ( ! $user_id ) { return false; }
+	if ( user_can( $user_id, 'manage_options' ) ) { return true; }
+	$expires = absint( get_user_meta( $user_id, '_mn_membership_expires', true ) );
+	return $expires > time();
+}
+
+function modern_novels_chapter_requires_membership( $chapter_id ) {
+	$chapter_id = absint( $chapter_id );
+	$premium = '1' === get_post_meta( $chapter_id, '_mn_chapter_premium', true );
+	$novel_id = absint( get_post_meta( $chapter_id, '_mn_chapter_novel', true ) );
+	$novel_premium = $novel_id && 'premium' === get_post_meta( $novel_id, '_mn_novel_access', true );
+	return $premium || $novel_premium;
+}
+
+function modern_novels_user_can_read_chapter( $chapter_id, $user_id = 0 ) {
+	return ! modern_novels_chapter_requires_membership( $chapter_id ) || modern_novels_user_has_premium_access( $user_id );
+}
+
+function modern_novels_membership_status_shortcode() {
+	if ( ! is_user_logged_in() ) {
+		return '<div class="mn-membership-panel"><strong>' . esc_html__( 'Free reader account', 'modern-novels' ) . '</strong><p>' . esc_html__( 'Sign in to manage your reading account.', 'modern-novels' ) . '</p></div>';
+	}
+	$user_id = get_current_user_id();
+	$expires = absint( get_user_meta( $user_id, '_mn_membership_expires', true ) );
+	if ( modern_novels_user_has_premium_access( $user_id ) ) {
+		$label = $expires ? date_i18n( get_option( 'date_format' ), $expires ) : __( 'Administrator access', 'modern-novels' );
+		return '<div class="mn-membership-panel is-premium"><strong>' . esc_html__( 'Premium membership active', 'modern-novels' ) . '</strong><p>' . esc_html( sprintf( __( 'Your access is valid until %s.', 'modern-novels' ), $label ) ) . '</p></div>';
+	}
+	return '<div class="mn-membership-panel"><strong>' . esc_html__( 'Free reader account', 'modern-novels' ) . '</strong><p>' . esc_html__( 'Premium chapters require an active membership. Membership checkout will be connected in a later payment-gateway phase.', 'modern-novels' ) . '</p></div>';
+}
+add_shortcode( 'mn_membership_status', 'modern_novels_membership_status_shortcode' );
+
+function modern_novels_membership_admin_shortcode() {
+	if ( ! current_user_can( 'manage_options' ) ) { return '<p>' . esc_html__( 'Administrators only.', 'modern-novels' ) . '</p>'; }
+	$users = get_users( array( 'number' => 100, 'orderby' => 'registered', 'order' => 'DESC', 'fields' => array( 'ID', 'display_name', 'user_email' ) ) );
+	ob_start();
+	?>
+	<div class="mn-membership-admin"><h2><?php esc_html_e( 'Grant premium access', 'modern-novels' ); ?></h2>
+	<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+		<input type="hidden" name="action" value="mn_grant_membership" /><?php wp_nonce_field( 'mn_grant_membership' ); ?>
+		<label for="mn_member_user"><?php esc_html_e( 'Reader account', 'modern-novels' ); ?></label>
+		<select id="mn_member_user" name="mn_member_user" required><option value=""><?php esc_html_e( 'Choose a user', 'modern-novels' ); ?></option>
+		<?php foreach ( $users as $user ) : ?><option value="<?php echo esc_attr( $user->ID ); ?>"><?php echo esc_html( $user->display_name . ' (' . $user->user_email . ')' ); ?></option><?php endforeach; ?>
+		</select>
+		<label for="mn_member_days"><?php esc_html_e( 'Membership duration', 'modern-novels' ); ?></label>
+		<select id="mn_member_days" name="mn_member_days"><option value="30">30 days</option><option value="90">90 days</option><option value="180">180 days</option><option value="365">365 days</option></select>
+		<button type="submit"><?php esc_html_e( 'Grant premium access', 'modern-novels' ); ?></button>
+	</form></div>
+	<?php
+	return ob_get_clean();
+}
+add_shortcode( 'mn_membership_admin', 'modern_novels_membership_admin_shortcode' );
+
+function modern_novels_grant_membership_action() {
+	if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'You are not allowed to do this.', 'modern-novels' ), 403 ); }
+	check_admin_referer( 'mn_grant_membership' );
+	$user_id = isset( $_POST['mn_member_user'] ) ? absint( $_POST['mn_member_user'] ) : 0;
+	$days = isset( $_POST['mn_member_days'] ) ? absint( $_POST['mn_member_days'] ) : 30;
+	if ( ! $user_id || ! get_user_by( 'id', $user_id ) || ! in_array( $days, array( 30, 90, 180, 365 ), true ) ) {
+		wp_die( esc_html__( 'Please select a valid account and membership duration.', 'modern-novels' ), 400 );
+	}
+	$current_expiry = absint( get_user_meta( $user_id, '_mn_membership_expires', true ) );
+	$start = max( time(), $current_expiry );
+	update_user_meta( $user_id, '_mn_membership_expires', $start + ( $days * DAY_IN_SECONDS ) );
+	$redirect = wp_get_referer() ? wp_get_referer() : admin_url();
+	wp_safe_redirect( add_query_arg( 'mn_membership_granted', '1', $redirect ) );
+	exit;
+}
+add_action( 'admin_post_mn_grant_membership', 'modern_novels_grant_membership_action' );
+
 function modern_novels_track_chapter_reading() {
 	if ( ! is_singular( 'mn_chapter' ) || ! is_user_logged_in() || is_preview() ) { return; }
+	if ( ! modern_novels_user_can_read_chapter( get_queried_object_id() ) ) { return; }
 	$chapter_id = get_queried_object_id();
 	if ( ! $chapter_id || 'publish' !== get_post_status( $chapter_id ) ) { return; }
 	$user_id = get_current_user_id();
