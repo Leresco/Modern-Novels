@@ -384,3 +384,32 @@ function modern_novels_social_meta() {
 	if ( $image ) { echo '<meta name="twitter:image" content="' . esc_url( $image ) . '">' . "\n"; }
 }
 add_action( 'wp_head', 'modern_novels_social_meta', 5 );
+
+
+/* Phase 7: homepage discovery and editorial section controls. */
+function modern_novels_discovery_customizer( $wp_customize ) {
+	$wp_customize->add_section( 'mn_discovery_options', array(
+		'title' => __( 'Homepage Discovery Sections', 'modern-novels' ),
+		'panel' => 'mn_theme_options',
+		'priority' => 39,
+		'description' => __( 'Control the Editor’s Picks and Popular Reads sections on the homepage.', 'modern-novels' ),
+	) );
+	$settings = array(
+		'mn_show_editors_picks' => array( __( 'Show Editor’s Picks', 'modern-novels' ), true, 'checkbox' ),
+		'mn_show_popular_reads' => array( __( 'Show Popular Reads', 'modern-novels' ), true, 'checkbox' ),
+		'mn_discovery_count' => array( __( 'Stories per discovery section (2–8)', 'modern-novels' ), 4, 'number' ),
+	);
+	foreach ( $settings as $id => $config ) {
+		$wp_customize->add_setting( $id, array(
+			'default' => $config[1],
+			'sanitize_callback' => 'number' === $config[2] ? 'modern_novels_sanitize_discovery_count' : 'modern_novels_sanitize_checkbox',
+		) );
+		$control = array( 'label' => $config[0], 'section' => 'mn_discovery_options', 'type' => $config[2] );
+		if ( 'number' === $config[2] ) { $control['input_attrs'] = array( 'min' => 2, 'max' => 8 ); }
+		$wp_customize->add_control( $id, $control );
+	}
+}
+add_action( 'customize_register', 'modern_novels_discovery_customizer' );
+function modern_novels_sanitize_discovery_count( $value ) {
+	return min( 8, max( 2, absint( $value ) ) );
+}
