@@ -94,3 +94,10 @@ function modern_novels_sanitize_interval( $value ) { return min( 12, max( 3, abs
 function modern_novels_sanitize_home_count( $value ) { return min( 18, max( 2, absint( $value ) ) ); }
 function modern_novels_sanitize_excerpt( $value ) { return min( 80, max( 5, absint( $value ) ) ); }
 function modern_novels_sanitize_sidebar( $value ) { return in_array( $value, array( 'left', 'right' ), true ) ? $value : 'right'; }
+
+function modern_novels_sidebar_enabled() {
+	return (bool) get_theme_mod( 'mn_show_sidebar', true );
+}
+function modern_novels_layout_class() {
+	return 'mn-layout' . ( 'left' === get_theme_mod( 'mn_sidebar_position', 'right' ) ? ' mn-sidebar-left' : '' );
+}
