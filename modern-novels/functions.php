@@ -413,3 +413,114 @@ add_action( 'customize_register', 'modern_novels_discovery_customizer' );
 function modern_novels_sanitize_discovery_count( $value ) {
 	return min( 8, max( 2, absint( $value ) ) );
 }
+
+/* Phase 9: dedicated novels and chapters publishing system. */
+function modern_novels_register_content_types() {
+	register_post_type( 'mn_novel', array(
+		'labels' => array(
+			'name' => __( 'Novels', 'modern-novels' ),
+			'singular_name' => __( 'Novel', 'modern-novels' ),
+			'add_new_item' => __( 'Add New Novel', 'modern-novels' ),
+			'edit_item' => __( 'Edit Novel', 'modern-novels' ),
+			'view_item' => __( 'View Novel', 'modern-novels' ),
+			'search_items' => __( 'Search Novels', 'modern-novels' ),
+			'not_found' => __( 'No novels found', 'modern-novels' ),
+			'menu_name' => __( 'Novels', 'modern-novels' ),
+		),
+		'public' => true,
+		'has_archive' => true,
+		'menu_icon' => 'dashicons-book-alt',
+		'rewrite' => array( 'slug' => 'novels', 'with_front' => false ),
+		'supports' => array( 'title', 'editor', 'excerpt', 'thumbnail', 'author', 'revisions' ),
+		'show_in_rest' => true,
+	) );
+	register_post_type( 'mn_chapter', array(
+		'labels' => array(
+			'name' => __( 'Chapters', 'modern-novels' ),
+			'singular_name' => __( 'Chapter', 'modern-novels' ),
+			'add_new_item' => __( 'Add New Chapter', 'modern-novels' ),
+			'edit_item' => __( 'Edit Chapter', 'modern-novels' ),
+			'menu_name' => __( 'Chapters', 'modern-novels' ),
+		),
+		'public' => true,
+		'has_archive' => false,
+		'menu_icon' => 'dashicons-book',
+		'rewrite' => array( 'slug' => 'novel-chapter', 'with_front' => false ),
+		'supports' => array( 'title', 'editor', 'author', 'revisions' ),
+		'show_in_rest' => true,
+	) );
+}
+add_action( 'init', 'modern_novels_register_content_types' );
+
+function modern_novels_add_novel_meta_boxes() {
+	add_meta_box( 'mn_novel_details', __( 'Novel Details', 'modern-novels' ), 'modern_novels_render_novel_meta_box', 'mn_novel', 'normal', 'high' );
+	add_meta_box( 'mn_chapter_details', __( 'Chapter Details', 'modern-novels' ), 'modern_novels_render_chapter_meta_box', 'mn_chapter', 'side', 'high' );
+}
+add_action( 'add_meta_boxes', 'modern_novels_add_novel_meta_boxes' );
+
+function modern_novels_render_novel_meta_box( $post ) {
+	wp_nonce_field( 'mn_save_novel_details', 'mn_novel_nonce' );
+	$author = get_post_meta( $post->ID, '_mn_novel_author', true );
+	$status = get_post_meta( $post->ID, '_mn_novel_status', true );
+	?>
+	<p><label for="mn_novel_author"><strong><?php esc_html_e( 'Novel author / pen name', 'modern-novels' ); ?></strong></label><br />
+	<input class="widefat" type="text" id="mn_novel_author" name="mn_novel_author" value="<?php echo esc_attr( $author ); ?>" /></p>
+	<p><label for="mn_novel_status"><strong><?php esc_html_e( 'Publication status', 'modern-novels' ); ?></strong></label><br />
+	<select class="widefat" id="mn_novel_status" name="mn_novel_status">
+		<option value="ongoing" <?php selected( $status, 'ongoing' ); ?>><?php esc_html_e( 'Ongoing', 'modern-novels' ); ?></option>
+		<option value="completed" <?php selected( $status, 'completed' ); ?>><?php esc_html_e( 'Completed', 'modern-novels' ); ?></option>
+	</select></p>
+	<p class="description"><?php esc_html_e( 'Set a featured image to use as the novel cover. Add chapters separately from the Chapters menu.', 'modern-novels' ); ?></p>
+	<?php
+}
+
+function modern_novels_render_chapter_meta_box( $post ) {
+	wp_nonce_field( 'mn_save_chapter_details', 'mn_chapter_nonce' );
+	$novel_id = absint( get_post_meta( $post->ID, '_mn_chapter_novel', true ) );
+	$number = absint( get_post_meta( $post->ID, '_mn_chapter_number', true ) );
+	$novels = get_posts( array( 'post_type' => 'mn_novel', 'post_status' => array( 'publish', 'draft', 'private' ), 'numberposts' => -1, 'orderby' => 'title', 'order' => 'ASC' ) );
+	?>
+	<p><label for="mn_chapter_novel"><strong><?php esc_html_e( 'Belongs to novel', 'modern-novels' ); ?></strong></label>
+	<select class="widefat" id="mn_chapter_novel" name="mn_chapter_novel">
+		<option value="0"><?php esc_html_e( 'Select a novel', 'modern-novels' ); ?></option>
+		<?php foreach ( $novels as $novel ) : ?><option value="<?php echo esc_attr( $novel->ID ); ?>" <?php selected( $novel_id, $novel->ID ); ?>><?php echo esc_html( $novel->post_title ); ?></option><?php endforeach; ?>
+	</select></p>
+	<p><label for="mn_chapter_number"><strong><?php esc_html_e( 'Chapter number', 'modern-novels' ); ?></strong></label>
+	<input class="widefat" type="number" min="1" step="1" id="mn_chapter_number" name="mn_chapter_number" value="<?php echo esc_attr( $number ? $number : 1 ); ?>" /></p>
+	<?php
+}
+
+function modern_novels_save_content_meta( $post_id ) {
+	if ( isset( $_POST['mn_novel_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['mn_novel_nonce'] ) ), 'mn_save_novel_details' ) && 'mn_novel' === get_post_type( $post_id ) ) {
+		if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) { return; }
+		if ( ! current_user_can( 'edit_post', $post_id ) ) { return; }
+		update_post_meta( $post_id, '_mn_novel_author', isset( $_POST['mn_novel_author'] ) ? sanitize_text_field( wp_unslash( $_POST['mn_novel_author'] ) ) : '' );
+		$status = isset( $_POST['mn_novel_status'] ) ? sanitize_key( wp_unslash( $_POST['mn_novel_status'] ) ) : 'ongoing';
+		update_post_meta( $post_id, '_mn_novel_status', in_array( $status, array( 'ongoing', 'completed' ), true ) ? $status : 'ongoing' );
+	}
+	if ( isset( $_POST['mn_chapter_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['mn_chapter_nonce'] ) ), 'mn_save_chapter_details' ) && 'mn_chapter' === get_post_type( $post_id ) ) {
+		if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) { return; }
+		if ( ! current_user_can( 'edit_post', $post_id ) ) { return; }
+		$novel_id = isset( $_POST['mn_chapter_novel'] ) ? absint( $_POST['mn_chapter_novel'] ) : 0;
+		if ( $novel_id && 'mn_novel' === get_post_type( $novel_id ) ) {
+			update_post_meta( $post_id, '_mn_chapter_novel', $novel_id );
+		} else {
+			delete_post_meta( $post_id, '_mn_chapter_novel' );
+		}
+		$number = isset( $_POST['mn_chapter_number'] ) ? max( 1, absint( $_POST['mn_chapter_number'] ) ) : 1;
+		update_post_meta( $post_id, '_mn_chapter_number', $number );
+	}
+}
+add_action( 'save_post', 'modern_novels_save_content_meta' );
+
+function modern_novels_chapters_for_novel( $novel_id, $limit = -1 ) {
+	return new WP_Query( array(
+		'post_type' => 'mn_chapter',
+		'post_status' => 'publish',
+		'posts_per_page' => $limit,
+		'meta_key' => '_mn_chapter_number',
+		'orderby' => array( 'meta_value_num' => 'ASC', 'date' => 'ASC' ),
+		'meta_query' => array( array( 'key' => '_mn_chapter_novel', 'value' => absint( $novel_id ), 'compare' => '=' ) ),
+		'no_found_rows' => true,
+	) );
+}
