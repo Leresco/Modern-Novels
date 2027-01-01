@@ -36,6 +36,7 @@ Add the following constants to `wp-config.php` above the stop-editing line:
 
 ```php
 define( 'MN_PAYSTACK_SECRET_KEY', 'sk_test_REPLACE_WITH_YOUR_TEST_SECRET' );
+define( 'MN_PAYSTACK_WEBHOOK_SECRET', 'whsec_REPLACE_WITH_YOUR_WEBHOOK_SIGNING_SECRET' );
 define( 'MN_PAYSTACK_PRICE_30', 150000 );   // ₦1,500 in kobo
 define( 'MN_PAYSTACK_PRICE_90', 400000 );   // ₦4,000 in kobo
 define( 'MN_PAYSTACK_PRICE_180', 750000 );  // ₦7,500 in kobo
@@ -58,6 +59,6 @@ Set the webhook URL in your Paystack dashboard to:
 
 `https://YOUR-DOMAIN.example/wp-admin/admin-post.php?action=mn_paystack_webhook`
 
-Replace the example domain with your actual HTTPS website domain. Configure the webhook using the same Paystack account and secret key as the server configuration.
+Replace the example domain with your actual HTTPS website domain. Generate the webhook signing secret in Paystack Dashboard under Developers > API configuration > Webhook signing secret, then set it as `MN_PAYSTACK_WEBHOOK_SECRET`. The integration validates the timestamped `Paystack-Signature` header and retains the legacy `X-Paystack-Signature` check while that header is still provided.
 
 Before accepting real payments, test successful and failed payments, duplicate webhook delivery, membership expiry, and HTTPS.
