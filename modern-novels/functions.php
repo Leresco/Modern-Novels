@@ -19,13 +19,14 @@ function modern_novels_setup() {
 add_action( 'after_setup_theme', 'modern_novels_setup' );
 
 function modern_novels_assets() {
-	wp_enqueue_style( 'modern-novels-style', get_stylesheet_uri(), array(), '1.11.0' );
+	wp_enqueue_style( 'modern-novels-style', get_stylesheet_uri(), array(), '1.12.0' );
 	wp_enqueue_script( 'modern-novels-navigation', get_template_directory_uri() . '/assets/js/navigation.js', array(), '1.10.0', true );
 }
 add_action( 'wp_enqueue_scripts', 'modern_novels_assets' );
 
 function modern_novels_widgets_init() {
 	$areas = array(
+		'header-ad' => __( 'Header Advertisement', 'modern-novels' ),
 		'sidebar-1' => __( 'Main Sidebar', 'modern-novels' ),
 		'footer-1' => __( 'Footer Column 1', 'modern-novels' ),
 		'footer-2' => __( 'Footer Column 2', 'modern-novels' ),
